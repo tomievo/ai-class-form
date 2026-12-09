@@ -574,7 +574,7 @@ p.cn{margin:6px 0 2px}
   // 要改就只把這一行換成 true：全新報名每題都問，只有 AI 課專用的四題（HEALTH_SKIP）不問；從名單選的、LINE 帶入的照舊只問 HEALTH_ASK。
   // 雲端不用跟著改（判讀.補問卷 只補她沒答的）
   var HEALTH_NEW_ASK_ALL = false, HEALTH_SKIP = ['digital', 'usedAi', 'why', 'aiHelp'];
-  function isHealth() { return !!(state && (state.lineId || state.pre)) || (partnerOn && !G_TOKEN); }   // 學員手機掃 QR（多人一起報名）不看這台記的代碼
+  function isHealth() { return !!(state && (state.lineId || state.pre)) || (partnerHealth() && !G_TOKEN); }   // 學員手機掃 QR（多人一起報名）不看這台記的代碼
   function hasApplicationText(s) { return !!clean(s) && ['其他', '未填', EMPTY].indexOf(clean(s)) < 0; }
   function requireApplication() { return partnerOn && partnerRequired && !G_TOKEN; }
   // 核心選項照舊。花蓮的必填題也要有符合本人情況的答案。
@@ -787,7 +787,7 @@ p.cn{margin:6px 0 2px}
   function sanitize(d) {
     var s = fresh();
     if (!d || typeof d !== 'object' || !d.a || typeof d.a !== 'object') return s;
-    var hl = (partnerOn && !G_TOKEN) || d.fill === true && /^lead-[A-Za-z0-9_-]{1,60}$/.test(str(d.lineId)) || preOk(d.pre);   // 保健課（同下面 lineId 的條件、合作單位的代碼、從名單選的）：想做的工作照保健課的選項認
+    var hl = (partnerHealth() && !G_TOKEN) || d.fill === true && /^lead-[A-Za-z0-9_-]{1,60}$/.test(str(d.lineId)) || preOk(d.pre);   // 保健課（同下面 lineId 的條件、合作單位的代碼、從名單選的）：想做的工作照保健課的選項認
     var hk = d.batch && typeof d.batch === 'object' ? careOf(d.batch) : d.lineId ? false : null;   // 哪一門保健課（12/09，同 healthKind）：照存的梯次
     QS.forEach(function (q) {
       var v = d.a[q.id];
@@ -1131,36 +1131,42 @@ p.cn{margin:6px 0 2px}
   // 合作單位的代碼（保健課，11/25；雲端的「寫手」多 合作單位 true，只有開了 報名網頁.合作單位代碼 的那一家會回）：partnerOn＝整份換成保健課
   // （isHealth）、多人一起報名和保健課 LINE 名單不放（雲端也不給）。STORAGE_NS 空的那一份平常不存寫手，只有合作單位的代碼才存名字和
   // 這個記號（PARTNER_KEY）、打開時才背景問；店裡的通關碼什麼都不存，跟以前一樣
+  // 開一般 AI 課的合作單位（12/09，給外部寫手用；雲端的「寫手」多 AI課 true）：partnerAi。partnerOn 照舊管「藏東西」（多人一起報名、
+  // 手機填好的人、保健課 LINE 名單、列印站…），保健課＝partnerOn 而且不是 partnerAi（partnerHealth）：AI 課合作單位走一般 AI 課的題目、
+  // 選梯次只列它開的一般梯次（雲端只回那些）、沒有事先建檔的名單。PARTNER_KEY 多存一個值 'ai'（重新打開還沒問到雲端前就知道；舊網頁讀到當沒有）
   var WRITER_KEY = nsKey('gov_subsidy.writer_name'), PARTNER_KEY = nsKey('gov_subsidy.partner_code');
   var WRITER_KEEP = typeof STORAGE_NS === 'string' && STORAGE_NS !== '';
-  var writerName = '', partnerOn = false, partnerRequired = false;
+  var writerName = '', partnerOn = false, partnerRequired = false, partnerAi = false;
+  function partnerHealth() { return partnerOn && !partnerAi; }
   function loadWriter() {
-    try { var flag = window.localStorage.getItem(PARTNER_KEY); partnerRequired = flag === 'required'; partnerOn = partnerRequired || flag === '1'; } catch (e) { partnerOn = false; }
+    try { var flag = window.localStorage.getItem(PARTNER_KEY); partnerRequired = flag === 'required'; partnerAi = flag === 'ai'; partnerOn = partnerRequired || partnerAi || flag === '1'; } catch (e) { partnerOn = false; partnerAi = false; }
     if (!WRITER_KEEP && !partnerOn) return;
     try { writerName = str(window.localStorage.getItem(WRITER_KEY)).slice(0, 50); } catch (e) { writerName = ''; }
-    if (!writerName) partnerOn = false;
+    if (!writerName) partnerOn = partnerAi = false;
   }
-  function saveWriter(name, partner, required) {
+  function saveWriter(name, partner, required, ai) {
     partner = !!(partner && name);
-    required = partner && required === true;
-    if (name === writerName && partner === partnerOn && required === partnerRequired) return;   // 沒變（沒開寫手代碼的一直是空的）：什麼都不做
+    ai = partner && ai === true;
+    required = partner && !ai && required === true;
+    if (name === writerName && partner === partnerOn && required === partnerRequired && ai === partnerAi) return;   // 沒變（沒開寫手代碼的一直是空的）：什麼都不做
     var was = partnerOn;
     writerName = name;
     partnerOn = partner;
     partnerRequired = required;
+    partnerAi = ai;
     try {
-      if (partner) window.localStorage.setItem(PARTNER_KEY, required ? 'required' : '1'); else if (was) window.localStorage.removeItem(PARTNER_KEY);
+      if (partner) window.localStorage.setItem(PARTNER_KEY, ai ? 'ai' : required ? 'required' : '1'); else if (was) window.localStorage.removeItem(PARTNER_KEY);
       if (WRITER_KEEP || partner) { if (name) window.localStorage.setItem(WRITER_KEY, name); else window.localStorage.removeItem(WRITER_KEY); }
       else if (was) window.localStorage.removeItem(WRITER_KEY);
     } catch (e) { /* 存不了：這次開著照樣顯示 */ }
   }
   // 讀梯次成功的回應 → 有「寫手」就記下來、沒有就清掉（之後那一家關了寫手代碼）；回 true＝名字或是不是合作單位變了
   function noteWriter(r) {
-    var before = writerName + '|' + partnerOn + '|' + partnerRequired, w = obj(r.data && r.data['寫手']);
+    var before = writerName + '|' + partnerOn + '|' + partnerRequired + '|' + partnerAi, w = obj(r.data && r.data['寫手']);
     var verified = pOn();
-    saveWriter(str(w['名字']).slice(0, 50), w['合作單位'] === true, w['申請表當場必填'] === true);
+    saveWriter(str(w['名字']).slice(0, 50), w['合作單位'] === true, w['申請表當場必填'] === true, w['AI課'] === true);
     pPartnerCode = partnerOn ? storeCode : '';
-    return before !== writerName + '|' + partnerOn + '|' + partnerRequired || verified !== pOn();
+    return before !== writerName + '|' + partnerOn + '|' + partnerRequired + '|' + partnerAi || verified !== pOn();
   }
   function writerBarHTML() {
     if (!CODE_ON || G_TOKEN || view === 'prehold' || view === 'code' || view === 'wait' || view === 'gsend') return '';
@@ -1636,13 +1642,14 @@ p.cn{margin:6px 0 2px}
     var h = '';
     if (!API) h += '<p class="hint">（測試模式：下面是範例梯次）</p>';
     if (batchGone) h += '<div class="box warn"><p>原本選的 ' + esc(batchGone) + ' 不能報名了，請重選。</p></div>';
-    var pt = partnerOn && !state.lineId;   // 合作單位的代碼（11/25）：只看得到自己單位開的保健課梯次
+    var pt = partnerOn && !state.lineId;   // 合作單位的代碼（11/25）：只看得到自己單位開的保健課梯次（AI 課合作單位：它開的一般梯次，12/09）
+    var ptName = pt && !partnerAi ? '保健課' : '';
     var lc = !!state.lineId || (!!state.pre && !pt);   // 改版前由店裡辦且雲端確認可接續的舊件也用合作梯次
     if (state.lineId) h += '<p class="hint">保健課 LINE 報名的人，<span class="nw">只列「' + esc(LINE_CH) + '」的梯次。</span></p>';
-    else if (pt) h += '<p class="hint">只列你們開的保健課梯次。</p>';
+    else if (pt) h += '<p class="hint">只列你們開的' + ptName + '梯次。</p>';
     else if (lc) h += '<p class="hint">已有勞保資料的學員，<span class="nw">只列「' + esc(LINE_CH) + '」的梯次。</span></p>';
     var lateAll = lateIn(batches, 'all');   // 截止後可補報（沒開的那一家、保健課那幾條路一律 0）
-    if (!openCount() && !lateAll) h += '<div class="box err"><p>目前沒有開放報名的' + (lc ? '「' + esc(LINE_CH) + '」' : pt ? '保健課' : '') + '梯次。' +
+    if (!openCount() && !lateAll) h += '<div class="box err"><p>目前沒有開放報名的' + (lc ? '「' + esc(LINE_CH) + '」' : pt ? ptName : '') + '梯次。' +
       (lc ? '<br>請先在後台新增梯次，報名管道選「' + esc(LINE_CH) + '」。' : pt ? '<br>請聯絡主辦開班。' : '') + '</p></div>';
     var tabs = BATCH_REGIONS === true ? regionTabs(batches.filter(listed)) : null, at = tabs ? regionAt(batches, tabs) : 'all', tip = tabs ? regionHint(batches, at, tabs) : '';
     var openAt = openIn(batches, at), lateAt = lateIn(batches, at);
@@ -3879,6 +3886,7 @@ p.cn{margin:6px 0 2px}
       b = obj(b);
       var d = normDate(b['開課日']);
       if ((b['管道'] === LINE_CH) !== isHealth()) return;   // 合作單位的代碼：雲端只回她那家的保健課梯次
+      if (!partnerOn && b['合作單位開的'] === true) return;   // AI 課合作單位開的一般梯次（12/09）：店裡碼模式不列（雲端照樣回：心得錄音要選得到）
       if (b['梯次'] && d && d >= today) keep.push({ b: b, d: d, i: i });
     });
     keep.sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : x.i - y.i; });
@@ -4660,7 +4668,7 @@ p.cn{margin:6px 0 2px}
   // 梯次照名單上那一梯（11/26，Tomi：「你要預設他就是 1 月 8 號，不要再選了，選錯很麻煩」）：載入時雲端回了梯次（cb＝那一梯的名稱）
   // → 不問選梯次那一題、確認頁那一行不能改；舊存檔沒有 cb（或梯次對不上）照舊問
   function preBatch() { return !!(state && state.pre && state.pre.cb && state.batch && state.batch['梯次'] === state.pre.cb); }
-  function pOn() { return PRELOAD === true && !!API && !G_TOKEN && CODE_ON && partnerOn && !!storeCode && pPartnerCode === storeCode; }
+  function pOn() { return PRELOAD === true && !!API && !G_TOKEN && CODE_ON && partnerHealth() && !!storeCode && pPartnerCode === storeCode; }   // AI 課合作單位（12/09）沒有名單
   // 有編號的舊報名照雲端當時記下的身分核對，原名單退回後仍可接續。尚未送出只看現在的合作名單。
   function pResetResume() { pResumeRid = state.pre ? state.rid : 0; pResumeStatus = ''; }
   function pMayResume() {
@@ -4852,7 +4860,7 @@ p.cn{margin:6px 0 2px}
       if (view !== 'gqr') return;
       if (!r.ok) { if (codeRejected(r)) return; gq.err = r; render(); return; }
       var t = todayTW();
-      gq.batches = arr(r.data['梯次']).map(obj).filter(function (b) { var d = normDate(b['開課日']); return b['狀態'] === '開放報名' && d && d >= t; })
+      gq.batches = arr(r.data['梯次']).map(obj).filter(function (b) { var d = normDate(b['開課日']); return b['狀態'] === '開放報名' && d && d >= t && (partnerOn || b['合作單位開的'] !== true); })   // AI 課合作單位開的不列（12/09）
         .sort(function (x, y) { return normDate(x['開課日']) < normDate(y['開課日']) ? -1 : normDate(x['開課日']) > normDate(y['開課日']) ? 1 : 0; });
       render();
     });
