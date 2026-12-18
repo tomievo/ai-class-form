@@ -583,11 +583,15 @@ p.cn{margin:6px 0 2px}
   // 合作單位的代碼（partnerOn，11/25）進來的也是保健課：不用從 LINE 名單帶入就能新增一位學員；從「已有勞保資料的學員」名單點進來的
   // （state.pre，PRELOAD 開著的那一家）也是。Tomi 11/25：問卷題不問學員（雲端照事實補合理的內容），只問事實——身分證（拍照或身分證欄位留空
   // 打字）、姓名手機、Email（選填）、通訊地址、勞保檔、梯次；11/25 晚 Tomi 再定現場多問三題：最高學歷、以前做過的工作、之後想做的工作
-  // （「問題當然是越少越好」；想做的工作用保健課那套選項），她答的照她的字送、雲端補問卷不蓋（判讀.補問卷 只補沒答的）。兩條路（從名單選、
+  // （「問題當然是越少越好」；想做的工作用保健課那套選項；12/18 再加回求職計畫 6 題，見 HEALTH_ASK 上面），她答的照她的字送、雲端補問卷不蓋（判讀.補問卷 只補沒答的）。兩條路（從名單選、
   // 全新報名）都一樣。最後一份工作照舊在核對頁卡片上確認。其他題資料表照舊每一行都有（沒問的寫「（未填）」，雲端補）；LINE 帶進來、她在 LINE
   // 答過的那幾題照樣列、照樣送
   // 專長（skill）11/26 加回：Tomi 看申請書範本問「為什麼專長也是空白的」→「要，加回來」（KNOWN 235）
-  var HEALTH_ASK = ['idFront', 'idBack', 'idNum', 'idBirth', 'idAddr', 'name', 'phone', 'email', 'live', 'edu', 'skill', 'pastJobs', 'wantJob', 'labor', 'introducer', 'batch'];
+  // 求職計畫 6 題（place、commute、hours、startWhen、channel、hardest）12/18 加回：場「保健課｜2/16班改2/21」Tomi 看完全部題目表親口
+  // 「加回這 6 題」（KNOWN 235）——想在哪上班、通勤、上班時間、多久開始、怎麼找、最大困難只有她本人知道，系統補的不真實。
+  // 題目、選項照 AI 課原樣；兩門保健課、從名單選和全新報名都問。雲端 判讀.補問卷 只補沒答的，她答了照她的字送
+  var HEALTH_ASK = ['idFront', 'idBack', 'idNum', 'idBirth', 'idAddr', 'name', 'phone', 'email', 'live', 'edu', 'skill', 'pastJobs', 'wantJob',
+    'place', 'commute', 'hours', 'startWhen', 'channel', 'hardest', 'labor', 'introducer', 'batch'];
   // 保健課「全新報名」（合作單位的代碼、沒有從名單選）要不要改回平常每題問（Tomi 11/25 還在決定，先不改）：false＝跟從名單選的一樣只問 HEALTH_ASK；
   // 要改就只把這一行換成 true：全新報名每題都問，只有 AI 課專用的四題（HEALTH_SKIP）不問；從名單選的、LINE 帶入的照舊只問 HEALTH_ASK。
   // 雲端不用跟著改（判讀.補問卷 只補她沒答的）
