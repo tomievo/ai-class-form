@@ -637,6 +637,10 @@ p.cn{margin:6px 0 2px}
     // （合作單位的代碼、已有勞保資料的名單、HEALTH_ASK 那幾題、雲端補問卷），想做的工作換 market 那一套，多問用過 AI、拍過剪過影片兩題
     'ai-marketing': { name: 'AI 社群行銷課', ask: HEALTH_ASK, more: ['usedAi'], extra: ['videoBefore'], pick: { wantJob: 'market' },
       send: true, solo: 'AI 社群行銷課請一位一位在電腦報名', line: false },   // line: false＝台中 LINE 報名帶進來的人不列這門課的梯次（LINE 表單是保健課的題目，12/22）
+    // 合作單位的第四門課（Tomi 12/22 看過確認頁「好，照你建議沒問題」；課程正式名稱「健康促進活動帶領人員培訓班」）：跟照顧保健課問的題目一模一樣
+    // （HEALTH_ASK、不多問），只換想做的工作 well 那一套；畫面上跟另外兩門保健課一樣叫「保健課」；LINE 表單的答案是替另外兩門做的，不收
+    'health-activity': { name: '健康促進課', title: '保健課', ask: HEALTH_ASK, pick: { wantJob: 'well' },
+      send: true, solo: '健康促進課請一位一位在電腦報名', line: false },
     // 亞拿第二門課（Tomi 12/16，docs/規劃_亞拿頭皮養護課_1216.md；題目 12/17 docs/規劃_頭皮養護課題目_1217.md）：題目全部照問，
     // 多三題、pick 那幾題換成這門課的（duty、title＝核對頁卡片的「主要做什麼」「職稱」）
     'ai-scalp': { name: 'AI＋頭皮養護課', ask: null, extra: ['scalpBefore', 'scalpLearn', 'practice'],
@@ -746,9 +750,17 @@ p.cn{margin:6px 0 2px}
       { t: '網拍、電商助理', n: '上架、包貨、回訊息', o: '網拍電商助理' }, { t: '短影音、直播助理', o: '短影音或直播助理' },
       { t: '業務助理、銷售', o: '業務助理或銷售人員' }, { t: '旅宿、觀光休閒', n: '民宿、飯店、觀光工廠', o: '旅宿觀光休閒服務人員' },
       { t: '協會、社福、社區據點的行政', o: '協會或社區據點行政人員' }, { t: '加進原本的工作', o: '結合原有工作' }, other()];
+    // 健康促進課（Tomi 12/22 看過確認頁同意；宜蘭施工規格第 3 節）：回去受僱上班、用得到運動引導、腸道營養、芳療照護、藝術陪伴的工作。
+    // 輸出字（o）不放「、」、每一個都寫 o；居家陪伴、復健科助理兩項跟照顧保健課那一套（care）同一個字。不放自己開課、接案、當講師
+    var well = [{ t: '日照中心、關懷據點的活動帶領', o: '日照中心或關懷據點活動帶領' }, { t: '長照、安養機構的照顧服務或活動助理', o: '長照機構照顧服務或活動助理' },
+      { t: '樂齡、社區課程的助教', o: '樂齡或社區課程助教' }, { t: '運動中心、健身房的櫃檯或團課助理', o: '運動中心櫃檯或團課助理' },
+      { t: '芳療、美容美體館人員', o: '芳療美容美體館人員' }, { t: '健康食品、有機商店門市', o: '健康食品或有機商店門市人員' },
+      { t: '健康餐盒、健康餐飲店人員', o: '健康餐飲店人員' }, { t: '幼兒、課後才藝班的助教', o: '幼兒或課後才藝班助教' },
+      { t: '居家陪伴', n: '陪伴長輩、病後的人', o: '居家陪伴' }, { t: '復健科、物理治療所的助理', o: '復健相關工作' },
+      { t: '加進原本的工作', o: '結合原有工作' }, other()];
     return {
       wantJob: { smart: { opts: smart }, tune: { title: '學完想怎麼用這個技能？', opts: health }, care: { title: '學完想做哪一種工作？', opts: care }, scalp: { opts: scalp },
-        career: { opts: career }, market: { title: '學完想做哪一種工作？', opts: market } },
+        career: { opts: career }, market: { title: '學完想做哪一種工作？', opts: market }, well: { title: '學完想做哪一種工作？', opts: well } },
       why: { smart: { title: '為什麼想上這堂課？', opts: [{ t: '準備回去上班', o: '準備再就業' }, '想學一技之長', '想學經絡刮痧',
           '想了解日常飲食和營養', '想學用 AI 做圖文', '想把保健知識用在工作上', other()] },
         scalp: { title: '為什麼想上這堂課？', opts: [{ t: '準備回去上班', o: '準備再就業' }, '學一技之長', '對頭皮養護有興趣', '想做美容美髮這一行',
@@ -5070,7 +5082,7 @@ p.cn{margin:6px 0 2px}
       (has ? list + '<p class="hint pnote">合作單位已經查好勞保的學員：<span class="nw">從名單點她，勞保不用再上傳。</span></p>' : '');
   }
   function pPaint() {   // 名單讀到了：開始畫面只換按鈕那一塊、第二層只換名單那一塊（搜尋框不重畫，游標不跑掉）
-    if (view === 'plist' && pFromBatch && !state.pre && pList && !(pCf() && pBatchHas(pBatchName()))) { pGoOn(); return; }   // 選好梯次時名單還沒讀到：這一梯沒有名單（或舊雲端）就直接往下問
+    if (view === 'plist' && pFromBatch && !state.pre && (pListOff || (pList && !(pCf() && pBatchHas(pBatchName()))))) { pGoOn(); return; }   // 選好梯次時名單還沒讀到：這一梯沒有名單（或舊雲端、這個代碼沒有名單〔404〕）就直接往下問
     if (view === 'prehold' || (state.pre && !pMayResume())) render();
     else if (view === 'plist') setHTML('plistbox', pRowsHTML());
     else if (view === 'screen' && state.pos === 0 && !G_TOKEN) setHTML('pstart', pStartHTML());
