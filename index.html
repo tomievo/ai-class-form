@@ -500,10 +500,22 @@ p.cn{margin:6px 0 2px}
     { id: 'scalpLearn', type: 'multi', extra: true, max: 2, out: '最想學會的頭皮養護', plan: true,
       title: ['下午的頭皮養護，', '最想學會哪些？'], opts: [{ t: '看懂頭皮狀況', n: '出油、乾燥、頭皮屑' }, '說明平常怎麼保養', '頭頸肩放鬆的手法和順序',
         '操作前怎麼問客人', '依頭皮狀況排養護計畫', { t: '工具清潔、環境整理', o: '工具清潔和環境整理' }, other()] },
+    // 重啟職涯課（12/18，docs/題目總表_亞拿重啟職涯_1218.html）的兩題：同上，只有 KITS 的 extra 有列的那一門課才問
+    { id: 'videoBefore', type: 'multi', extra: true, out: '拍過剪過影片',
+      title: ['以前拍過、', '剪過影片嗎？'], opts: [{ t: '沒有拍過影片', ex: true }, '用手機拍過生活和家人', '用手機 App 剪過影片',
+        { t: '在社群發過影片', n: '臉書、IG、YouTube' }, '工作上拍過或剪過影片'] },
+    { id: 'careerLearn', type: 'multi', extra: true, max: 2, out: '最想學會的課程內容', plan: true,
+      title: ['除了 AI，', '這堂課最想學會哪些？'], opts: [{ t: '認識自己的優勢和節奏', o: '認識自己的優勢和工作節奏' }, '盤點以前的經驗和能力', '找出工作方向和求職計畫',
+        '寫短影音的企劃和腳本', '用手機剪輯和上字幕', '找出適合自己膚色的顏色', '用手邊衣服搭出上班造型', '上班淡妝和儀態'] },
+    // 智慧健康新技能：保健和 AI 分開選，避免只問到一部分。經驗不問病史、健康數據。
+    { id: 'healthBefore', type: 'multi', extra: true, out: '接觸過刮痧或營養',
+      title: ['以前接觸過刮痧', '或飲食營養嗎？'], opts: [{ t: '都沒接觸過', ex: true }, '看過別人刮痧', '自己練過刮痧', '看過飲食營養資料', '上過相關的課', '做過相關工作'] },
+    { id: 'healthLearn', type: 'multi', extra: true, max: 2, out: '最想學會的課程內容', plan: true,
+      title: ['刮痧和營養，', '最想學會哪些？'], opts: ['認識刮痧工具', '掌握操作安全重點', '練習肩頸和手臂刮痧', '了解脂肪酸和細胞膜', '認識脂肪酸的食物來源', '了解飲食與健康的關係'] },
     { id: 'aiHelp', type: 'multi', out: '希望AI幫忙', plan: true,
       title: '希望 AI 幫你做什麼？', opts: ['寫 LINE 訊息回覆客人', '查資料', { t: '排行程、列清單', o: '排行程列清單' }, '把錄音整理成重點', '翻譯外文',
         { t: '做卡片、小海報', o: '做卡片小海報' }, { t: '拍照問問題', n: '看懂公告說明書' }, '寫履歷自傳', '幫我找職缺資料', '寫訊息聯絡老闆', other()] },
-    { id: 'practice', type: 'multi', extra: true, max: 2, out: '課後想怎麼練', plan: true,   // extra：見上面 scalpBefore
+    { id: 'practice', type: 'multi', extra: true, max: 2, out: '課後想怎麼練', plan: true,   // extra：見上面 scalpBefore；選項是頭皮課的，重啟職涯課換一套（KIT_SETS）
       title: '上完課，想怎麼繼續練？', opts: ['找家人練手勢和力道', '把操作順序寫下來照著練', '練習跟客人說明怎麼保養',
         { t: '用 AI 練習寫訊息、做紀錄', o: '用 AI 練習寫訊息和做紀錄' }, { t: '再上進階的課、考證照', o: '再上進階的課或考證照' }, other()] },
     { id: 'wantJob', type: 'multi', max: 2, out: '想做的工作', plan: true,
@@ -569,7 +581,7 @@ p.cn{margin:6px 0 2px}
   // 存檔記的畫面位置照 cf 換算（cfMove）；沒開的那一家題目順序跟以前一模一樣
   if (COHORT_FIRST === true) QS.unshift(QS.splice(QS.length - 1, 1)[0]);
 
-  var N = QS.length;      // 35 題（身分證正面、反面＋她不拍時打的 3 題＋25 題＋extra 3 題＋勞保資料＋梯次；10/22 起工作那 6 題改在核對頁卡片上問）；開了介紹人的 36 題
+  var N = QS.length;      // 39 題（身分證正面、反面＋她不拍時打的 3 題＋25 題＋extra 7 題〔頭皮課、重啟職涯課、智慧健康各 3 題，practice 共用〕＋勞保資料＋梯次；10/22 起工作那 6 題改在核對頁卡片上問）；開了介紹人的 40 題
   var N0 = N - EXTRA_N;   // 沒有 extra 那幾題的題數（32、33）：存檔記的畫面位置照它
   var SUBMIT = N + 1;     // 確認頁
   var REVIEW = N + 2;     // 核對頁（現場人員）
@@ -612,18 +624,33 @@ p.cn{margin:6px 0 2px}
   // send＝讀取時多送「寫法」（12/16）：12/10 那一版網頁不認得的新課才要，雲端靠它擋沒重新整理、拿 AI 課的題目來送的；
   // solo＝不能用手機多人一起報名（手機上只有 AI 課那一組題目 G_QS）：產 QR 的清單不列這種梯次，寫這一句；
   // extra＝只有這門課才問的題目（12/17；QS 裡標 extra 的，這裡沒列＝不問）：換課清答案、補問跟其他題一樣走 healthHide、kitSwitch
+  // more＝ask 是清單的那幾門（保健課那條路）另外多問的、QS 裡不是 extra 的題目（12/22 AI 社群行銷課的 usedAi）：換課清答案、補問同上
+  // title＝保健課那條路畫面標題、選梯次提示用的名稱（formTitle、healthTitle；沒寫＝name）：原本兩門保健課照舊叫「保健課」
   // 寫法從哪來（kitNow）：開了先選梯次的那一家（COHORT_FIRST）照選好的梯次的「寫法」（雲端 /api/batches 給的）；
   // 沒開、還沒選、舊雲端沒給、舊存檔沒有 → 照以前的判斷（legacyKit：代碼種類 isHealth＋課程名稱有沒有「照顧」）。
   // 「地址欄位留空」、學歷與專長必填、勞保提醒、名單、LINE 帶入照舊跟代碼種類和管道，不在這裡
   var KITS = {
     'ai-intro': { name: 'AI 入門課', ask: null, pick: {} },
-    'health-massage': { name: '保健調理課', ask: HEALTH_ASK, pick: { wantJob: 'tune' } },
-    'health-care': { name: '照顧保健課', ask: HEALTH_ASK, pick: { wantJob: 'care' } },
+    'health-massage': { name: '保健調理課', title: '保健課', ask: HEALTH_ASK, pick: { wantJob: 'tune' } },
+    'health-care': { name: '照顧保健課', title: '保健課', ask: HEALTH_ASK, pick: { wantJob: 'care' } },
+    // 合作單位的第三門課（Tomi 12/22 看過確認頁「課程照你的建議完全沒問題」；課程正式名稱「AI 社群行銷人員培訓班」）：走保健課那條路
+    // （合作單位的代碼、已有勞保資料的名單、HEALTH_ASK 那幾題、雲端補問卷），想做的工作換 market 那一套，多問用過 AI、拍過剪過影片兩題
+    'ai-marketing': { name: 'AI 社群行銷課', ask: HEALTH_ASK, more: ['usedAi'], extra: ['videoBefore'], pick: { wantJob: 'market' },
+      send: true, solo: 'AI 社群行銷課請一位一位在電腦報名', line: false },   // line: false＝台中 LINE 報名帶進來的人不列這門課的梯次（LINE 表單是保健課的題目，12/22）
     // 亞拿第二門課（Tomi 12/16，docs/規劃_亞拿頭皮養護課_1216.md；題目 12/17 docs/規劃_頭皮養護課題目_1217.md）：題目全部照問，
     // 多三題、pick 那幾題換成這門課的（duty、title＝核對頁卡片的「主要做什麼」「職稱」）
     'ai-scalp': { name: 'AI＋頭皮養護課', ask: null, extra: ['scalpBefore', 'scalpLearn', 'practice'],
       pick: { why: 'scalp', aiHelp: 'scalp', wantJob: 'scalp', pastJobs: 'scalp', best: 'scalp', hours: 'scalp', channel: 'scalp', hardest: 'scalp', duty: 'scalp', title: 'scalp' },
-      send: true, solo: '頭皮養護課請一位一位在電腦報名' }
+      send: true, solo: '頭皮養護課請一位一位在電腦報名' },
+    'smart-health': { name: '智慧健康新技能', ask: null, extra: ['healthBefore', 'healthLearn', 'practice'],
+      pick: { why: 'smart', aiHelp: 'smart', wantJob: 'smart', practice: 'smart', pastJobs: 'smart', best: 'smart', hardest: 'smart',
+        hours: 'career', channel: 'career', duty: 'smart', title: 'smart' },
+      send: true, solo: '智慧健康新技能請一位一位在電腦報名' },
+    // 亞拿第三門課（Tomi 12/18，docs/題目總表_亞拿重啟職涯_1218.html）：照頭皮課的做法，多三題（practice 跟頭皮課同一題、選項換 career 那一套）
+    'career-restart': { name: '重啟職涯課', ask: null, extra: ['videoBefore', 'careerLearn', 'practice'],
+      pick: { why: 'career', aiHelp: 'career', wantJob: 'career', pastJobs: 'career', best: 'career', hours: 'career', channel: 'career', hardest: 'career',
+        practice: 'career', duty: 'career', title: 'career' },
+      send: true, solo: '重啟職涯課請一位一位在電腦報名' }
   };
   function batchKit(b) { var k = str(obj(b)['寫法']); return COHORT_FIRST === true && KITS.hasOwnProperty(k) ? k : ''; }
   // ''＝保健課但還不知道哪一門（12/09 那種：兩門的梯次都選得到、還沒選）
@@ -640,6 +667,7 @@ p.cn{margin:6px 0 2px}
     if (q.extra) return arr(set.extra).indexOf(q.id) < 0;   // 只有某一門課才問的題目（12/17）
     if (!set.ask || lineText(q)) return false;
     if (q.id === 'wantJob' && !kit) return true;   // 還不知道報哪一門保健課（12/09）：選好梯次再問（wantDue）
+    if (arr(set.more).indexOf(q.id) >= 0) return false;   // 這門課另外多問的（12/22，KITS 的 more）
     return HEALTH_NEW_ASK_ALL === true && !state.pre && !state.lineId ? HEALTH_SKIP.indexOf(q.id) >= 0 : set.ask.indexOf(q.id) < 0;
   }
   // 保健課有兩門（12/09，docs/規劃_照顧保健課_1209.md）：原本的「保健調理人員培訓班」和勵豐第二門「照顧保健人員培訓班」，想做的工作各用一套。
@@ -692,21 +720,71 @@ p.cn{margin:6px 0 2px}
       job('到府或機構替長輩洗頭', '洗頭、清潔、陪長輩說話'), job('藥妝店或美妝專櫃', '介紹保養用品、結帳、補貨'),
       job('美髮美容材料行', '點貨、出貨、介紹用品'), job('店家小編或線上客服', '回訊息、寫貼文、排預約'),
       { t: '加進原本的工作', n: '美容、美髮、照顧', o: '結合原有工作' }, '自己開店或接案', other()];
+    // 重啟職涯課（12/18）：同上，「自己開店或接案」送出的字不能改（括號的例子只在畫面上）
+    var career = [job('行政文書', '打字、整理資料、處理文件'), job('業務助理', '整理客戶資料、聯絡客戶、準備報價'),
+      job('客服', '接電話、回 LINE 訊息、處理客人問題'), job('櫃台接待', '診所、飯店、公司櫃台：接待、接電話、登記'),
+      job('門市銷售', '介紹商品、結帳、整理貨架'), job('服飾或彩妝門市', '幫客人搭配、試妝、結帳'),
+      job('網拍小幫手', '商品上架、回覆買家訊息', '電商小幫手'), job('社群小編', '替店家寫貼文、拍照片和短影音、回訊息'),
+      job('影音剪輯或拍攝助理', '拍影片、剪輯、上字幕'), job('照相館或婚紗店助理', '接待客人、整理服裝、協助拍照'),
+      job('活動助理', '報到接待、場地布置、拍照紀錄'), { t: '自己開店或接案', n: '例：接案剪影片、經營自媒體' }, other()];
+    var smart = [job('保健用品門市', '介紹用品、補貨、結帳'),
+      job('食品門市', '介紹食材、整理貨架'),
+      job('美容美體助理', '準備用品、整理環境'),
+      job('保健館櫃台', '接待客人、安排預約'),
+      job('健康餐盒助手', '備料、分裝、出餐'),
+      job('社區據點助理', '協助活動、準備講義'),
+      job('課程助教', '準備教材、協助學員'),
+      job('行政文書', '整理資料、製作表單'),
+      job('客服', '接電話、回覆訊息'),
+      job('網拍小幫手', '商品上架、回覆買家'),
+      job('社群小編', '整理圖文、撰寫貼文'), '自己開店或接案', other()];
+    // AI 社群行銷課（Tomi 12/22 看過確認頁同意；施工規格第 3 節 (1)）：回去受僱上班的工作，行銷各行各業都用得到。輸出字（o）不放「、」
+    // （多選用「、」分隔；雲端補問卷、就業通資料檔照這幾個字對），每一個都寫 o。不放自己當網紅、開店、接案（補助要的是受僱就業）
+    var market = [{ t: '門市銷售人員', n: '服飾、食品、藥妝、3C', o: '門市銷售人員' }, { t: '餐飲、烘焙、飲料店人員', o: '餐飲烘焙飲料店人員' },
+      { t: '美容美髮、美甲美睫店人員', o: '美容美髮美甲店人員' }, { t: '行政助理、櫃檯接待', o: '行政助理或櫃檯接待' },
+      { t: '客服人員', n: '電話、LINE、網路', o: '客服人員' }, { t: '行銷助理、社群小編', o: '行銷助理或社群小編' },
+      { t: '網拍、電商助理', n: '上架、包貨、回訊息', o: '網拍電商助理' }, { t: '短影音、直播助理', o: '短影音或直播助理' },
+      { t: '業務助理、銷售', o: '業務助理或銷售人員' }, { t: '旅宿、觀光休閒', n: '民宿、飯店、觀光工廠', o: '旅宿觀光休閒服務人員' },
+      { t: '協會、社福、社區據點的行政', o: '協會或社區據點行政人員' }, { t: '加進原本的工作', o: '結合原有工作' }, other()];
     return {
-      wantJob: { tune: { title: '學完想怎麼用這個技能？', opts: health }, care: { title: '學完想做哪一種工作？', opts: care }, scalp: { opts: scalp } },
-      why: { scalp: { title: '為什麼想上這堂課？', opts: [{ t: '準備回去上班', o: '準備再就業' }, '學一技之長', '對頭皮養護有興趣', '想做美容美髮這一行',
-        { t: '原本就在做，想更進一步', o: '精進原有技能' }, '學會用 AI 工具', { t: '跟上時代', o: '跟上數位趨勢' }, other()] } },
-      aiHelp: { scalp: { opts: ['寫 LINE 訊息回覆客人', { t: '寫預約提醒、回訪訊息', o: '寫預約提醒和回訪訊息' }, '整理客人的養護紀錄', '做養護說明小卡',
-        { t: '寫店家貼文、介紹產品', o: '寫店家貼文和產品介紹' }, '查資料', '寫履歷自傳', '幫我找職缺資料', '寫訊息聯絡老闆', other()] } },
+      wantJob: { smart: { opts: smart }, tune: { title: '學完想怎麼用這個技能？', opts: health }, care: { title: '學完想做哪一種工作？', opts: care }, scalp: { opts: scalp },
+        career: { opts: career }, market: { title: '學完想做哪一種工作？', opts: market } },
+      why: { smart: { title: '為什麼想上這堂課？', opts: [{ t: '準備回去上班', o: '準備再就業' }, '想學一技之長', '想學經絡刮痧',
+          '想了解日常飲食和營養', '想學用 AI 做圖文', '想把保健知識用在工作上', other()] },
+        scalp: { title: '為什麼想上這堂課？', opts: [{ t: '準備回去上班', o: '準備再就業' }, '學一技之長', '對頭皮養護有興趣', '想做美容美髮這一行',
+        { t: '原本就在做，想更進一步', o: '精進原有技能' }, '學會用 AI 工具', { t: '跟上時代', o: '跟上數位趨勢' }, other()] },
+        career: { title: '為什麼想上這堂課？', opts: [{ t: '準備回去上班', o: '準備再就業' }, '想找到適合自己的工作', '想轉換跑道', '想學做短影音',
+          '想讓面試和上班更有自信', '學會用 AI 工具', { t: '跟上時代', o: '跟上數位趨勢' }, '寫履歷自傳', other()] } },
+      aiHelp: { smart: { opts: ['向 ChatGPT 說清楚需求', '整理課堂筆記', '寫健康分享短文', '製作圖文小卡', '用 Gemini 整理資料', '把難懂的內容改成白話', other()] },
+        scalp: { opts: ['寫 LINE 訊息回覆客人', { t: '寫預約提醒、回訪訊息', o: '寫預約提醒和回訪訊息' }, '整理客人的養護紀錄', '做養護說明小卡',
+        { t: '寫店家貼文、介紹產品', o: '寫店家貼文和產品介紹' }, '查資料', '寫履歷自傳', '幫我找職缺資料', '寫訊息聯絡老闆', other()] },
+        career: { opts: ['做影片用的圖片和動畫', '幫影片配旁白和字幕', '整理資料和做表格', '摘要會議或文件重點', '寫 Email', '寫 LINE 訊息回覆客人',
+          '寫訊息聯絡老闆', '寫履歷自傳', other()] } },
+      // 課後想怎麼練（extra）：頭皮課用題目原本的選項（pick 沒寫＝'ai' 那一套），重啟職涯課換這一套
+      practice: { smart: { opts: ['複習刮痧的安全重點', '對照筆記看食物的油脂', '用 AI 整理一篇短文', '做一張健康圖卡', '練習用自己的話說明', other()] },
+        career: { opts: ['多拍多剪幾支短影音', '把作品放上社群', '用 AI 練習寫 Email 和訊息', '用手邊衣服練習穿搭和淡妝', '練習面試和自我介紹',
+        { t: '再上進階的課、考證照', o: '再上進階的課或考證照' }, other()] } },
       // 12/17（docs/規劃_頭皮養護課題目_1217.md）：照原本的選項，只換、只加這門課要的
-      pastJobs: { scalp: { opts: put(qById('pastJobs'), '美容美髮', ['美髮', { t: '美容、美體或 SPA', o: '美容美體或SPA' }, { t: '美甲、美睫', o: '美甲美睫' }, '櫃台接待']) } },
-      best: { scalp: { hint: '選填，沒有可以跳過。請她用自己的話說一句，例如：客人說我手勢很輕、記得熟客的習慣' } },
-      hours: { scalp: { opts: ['全職'].concat(qById('hours').opts, '假日也可以') } },
-      channel: { scalp: { opts: put(qById('channel'), '其他', ['直接到店裡問'], true) } },
-      hardest: { scalp: { opts: put(qById('hardest'), '其他', ['沒做過這一行'], true) } },
+      pastJobs: { smart: { opts: put(qById('pastJobs'), '照顧服務', ['美容美體', '櫃台接待', '客服', '社區活動', '網拍或電商'], true) },
+        scalp: { opts: put(qById('pastJobs'), '美容美髮', ['美髮', { t: '美容、美體或 SPA', o: '美容美體或SPA' }, { t: '美甲、美睫', o: '美甲美睫' }, '櫃台接待']) },
+        career: { opts: put(qById('pastJobs'), '照顧服務', ['櫃台接待', '客服', '業務', '網拍或電商'], true) } },
+      best: { smart: { title: '以前工作或生活上，最拿手、最常被稱讚的一件事？',
+          hint: '選填，可以跳過。請她用自己的話說一句，例如：客人說我把事情講得很清楚。' },
+        scalp: { hint: '選填，沒有可以跳過。請她用自己的話說一句，例如：客人說我手勢很輕、記得熟客的習慣' },
+        career: { title: '以前工作或生活上，最拿手、最常被稱讚的一件事？', hint: '選填，沒有可以跳過。請她用自己的話說一句，例如：同事說我資料整理得很清楚、朋友都說我很會搭衣服' } },
+      hours: { scalp: { opts: ['全職'].concat(qById('hours').opts, '假日也可以') }, career: { opts: ['全職'].concat(qById('hours').opts, '假日也可以') } },
+      channel: { scalp: { opts: put(qById('channel'), '其他', ['直接到店裡問'], true) },
+        career: { opts: put(qById('channel'), '其他', ['直接到店裡問', { t: '接案平台', n: '找案子的網站' }], true) } },
+      hardest: { smart: { opts: put(qById('hardest'), '其他', ['怕跟客人說不清楚', '沒做過這一行'], true) },
+        scalp: { opts: put(qById('hardest'), '其他', ['沒做過這一行'], true) },
+        career: { opts: put(qById('hardest'), '其他', ['面試會緊張或不會介紹自己', '沒做過想做的工作'], true) } },
       // 核對頁「她的最後一份工作」卡片（不在 QS）
-      duty: { scalp: { opts: put(DUTY, '其他', [{ t: '洗頭、吹整', o: '洗頭吹整' }, { t: '做臉、美體', o: '做臉美體' }, '排預約'], true) } },
-      title: { scalp: { opts: put(TITLE, '美容美髮', ['美髮助理', '美髮設計師', '美容師', '美甲美睫師']) } }
+      duty: { smart: { opts: put(DUTY, '其他', ['準備活動用品', '回覆客人訊息', '排預約'], true) },
+        scalp: { opts: put(DUTY, '其他', [{ t: '洗頭、吹整', o: '洗頭吹整' }, { t: '做臉、美體', o: '做臉美體' }, '排預約'], true) },
+        career: { opts: put(DUTY, '其他', ['回覆客人訊息', '拍照做宣傳'], true) } },
+      title: { smart: { opts: put(TITLE, '保母、幼兒園老師', ['客服人員', '活動助理', '美容助理'], true) },
+        scalp: { opts: put(TITLE, '美容美髮', ['美髮助理', '美髮設計師', '美容師', '美甲美睫師']) },
+        career: { opts: put(TITLE, '保母、幼兒園老師', ['客服人員'], true) } }
     };
   })();
   // 照寫法換（沒開先選梯次的那一家＝以前的 isHealth、healthKind 判斷，見 legacyKit）
@@ -1278,6 +1356,7 @@ p.cn{margin:6px 0 2px}
   var WRITER_KEEP = typeof STORAGE_NS === 'string' && STORAGE_NS !== '';
   var writerName = '', partnerOn = false, partnerRequired = false, partnerAi = false;
   var otherCourse = false;   // 上次讀到的梯次裡，能報名的一般梯次有不是 AI 入門課的（12/16；先選梯次的那一家才會是 true）：開始畫面的標題用（formTitle）
+  var healthTitles = [];   // 上次讀到的梯次裡，能報名的合作單位梯次是哪幾種課（kitTitle，12/22；保健課那條路的開始畫面標題用，healthTitle）
   function partnerHealth() { return partnerOn && !partnerAi; }
   function loadWriter() {
     try { var flag = window.localStorage.getItem(PARTNER_KEY); partnerRequired = flag === 'required'; partnerAi = flag === 'ai'; partnerOn = partnerRequired || partnerAi || flag === '1'; } catch (e) { partnerOn = false; partnerAi = false; }
@@ -1308,6 +1387,7 @@ p.cn{margin:6px 0 2px}
     saveWriter(str(w['名字']).slice(0, 50), w['合作單位'] === true, w['申請表當場必填'] === true, w['AI課'] === true);
     pPartnerCode = partnerOn ? storeCode : '';
     otherCourse = arr(r.data && r.data['梯次']).some(function (b) { b = obj(b); var k = batchKit(b); return k !== '' && k !== 'ai-intro' && b['管道'] !== LINE_CH && canPick(b); });
+    healthTitles = kitTitles(arr(r.data && r.data['梯次']).map(obj).filter(function (b) { return b['管道'] === LINE_CH && canPick(b); }));
     return before !== writerName + '|' + partnerOn + '|' + partnerRequired + '|' + partnerAi || verified !== pOn();
   }
   function writerBarHTML() {
@@ -1345,8 +1425,8 @@ p.cn{margin:6px 0 2px}
       // 名字變了：開始畫面整頁重畫（列印站那顆跟著是不是寫手，KNOWN 204；開始畫面沒有輸入框），其他畫面只換最上面那一行
       // 梯次裡有沒有別門課變了（12/16）：開始畫面、「歡迎回來」的標題跟著換（formTitle）
       if (r.ok) {
-        var had = otherCourse, other = noteWriter(r);
-        if (had !== otherCourse && (view === 'welcome' || view === 'screen' && state.pos === 0)) render();
+        var had = otherCourse, hadTitle = healthTitle(), other = noteWriter(r);   // 保健課那條路的標題（12/22，healthTitle）也一樣
+        if ((had !== otherCourse || hadTitle !== healthTitle()) && (view === 'welcome' || view === 'screen' && state.pos === 0)) render();
         else if (other) { if (view === 'prehold' || view === 'plist' || view === 'screen' && (state.pos === 0 || state.pre)) render(); else if (view === 'station' && stWriter()) openStation(); else paintWriterBar(); }
         return;
       }
@@ -1506,10 +1586,22 @@ p.cn{margin:6px 0 2px}
   // 畫面上的標題（保健課的人不寫 AI 課，11/25）；資料表開頭那行（HEADER）不跟著換
   // 先選梯次的那一家（12/16）：選了別門課寫那一門的課名；還沒選、開放的梯次裡又有別門課（otherCourse）寫兩門都說得通的。
   // 只有 AI 入門課的時候跟以前一樣
+  // 保健課那條路（12/22 起不只保健課）：選好梯次寫那一門的 title（AI 社群行銷課）；還沒選，照能報名的合作單位梯次——只有一種寫那一種、
+  // 不只一種寫兩種都說得通的。原本兩門保健課（還有雲端沒給寫法、沒開先選梯次）照舊「保健課」
   function formTitle() {
-    if (isHealth()) return '保健課';
+    if (isHealth()) return healthTitle();
     var kit = batchKit(state.batch);
     return kit && kit !== 'ai-intro' ? courseOf(state.batch) : !state.batch && otherCourse ? '重返職場課程' : '重返職場 AI 入門班';
+  }
+  function kitTitle(b) { var k = KITS[batchKit(b)]; return k ? k.title || k.name : '保健課'; }   // 這一梯在畫面上叫什麼課（保健課那條路）
+  function kitTitles(list) {   // 這幾梯有哪幾種（照順序、不重複）
+    var t = [];
+    arr(list).forEach(function (b) { var x = kitTitle(b); if (t.indexOf(x) < 0) t.push(x); });
+    return t;
+  }
+  function healthTitle() {
+    if (state && state.batch) return kitTitle(state.batch);
+    return healthTitles.length > 1 ? '重返職場課程' : healthTitles[0] || '保健課';
   }
   function introHTML() {
     return '<h1>' + formTitle() + '｜<span class="nw">報名資料表</span></h1>' +
@@ -1802,7 +1894,7 @@ p.cn{margin:6px 0 2px}
     if (!API) h += '<p class="hint">（測試模式：下面是範例梯次）</p>';
     if (batchGone) h += '<div class="box warn"><p>原本選的 ' + esc(batchGone) + ' 不能報名了，請重選。</p></div>';
     var pt = partnerOn && !state.lineId;   // 合作單位的代碼（11/25）：只看得到自己單位開的保健課梯次（AI 課合作單位：它開的一般梯次，12/09）
-    var ptName = pt && !partnerAi ? '保健課' : '';
+    var kinds = kitTitles(batches), ptName = pt && !partnerAi ? (kinds.length > 1 ? '' : kinds[0] || '保健課') : '';   // 不只一種課（12/22）：每一梯寫課程，這裡不寫課名
     var lc = !!state.lineId || (!!state.pre && !pt);   // 改版前由店裡辦且雲端確認可接續的舊件也用合作梯次
     if (state.lineId) h += '<p class="hint">保健課 LINE 報名的人，<span class="nw">只列「' + esc(LINE_CH) + '」的梯次。</span></p>';
     else if (pt) h += '<p class="hint">只列你們開的' + ptName + '梯次。</p>';
@@ -3714,6 +3806,7 @@ p.cn{margin:6px 0 2px}
     var ka = kitGap(state.pos);   // 先選梯次（12/10）：從確認頁改了梯次、換成另一門課 → 接著補問新課的題目，問完才回去
     if (ka) { go(ka); return; }
     if (state.kitAsk) state.kitAsk = [];
+    if (pBatchStop()) return;   // 先選梯次的合作單位代碼（12/22）：這一梯有名單，先看名單
     var p = step(state.pos + 1, 1);
     if (state.fill && !state.back) p = nextGap(p);   // 手機填好、載進這台電腦的（一起報名）：答過的題跳過
     if (state.back) {
@@ -3913,6 +4006,7 @@ p.cn{margin:6px 0 2px}
     var p = step(state.pos - 1, -1);   // 條件題沒問的跳過
     if (p === 0 && state.pre && pOn()) {   // 從名單點進來的：第一題再退＝回名單（11/25；畫面位置回開場，名單按回開始畫面寫「正在幫 ○○ 報名」）
       state.pos = 0; pNewAsk = false; save();
+      pFromBatch = pCf();   // 先選梯次（12/22）：回的是她那一梯的名單
       view = 'plist'; render();
       try { window.scrollTo(0, 0); } catch (e) { /* 舊瀏覽器 */ }
       return;
@@ -4103,6 +4197,7 @@ p.cn{margin:6px 0 2px}
       var d = normDate(b['開課日']);
       if ((b['管道'] === LINE_CH) !== isHealth()) return;   // 合作單位的代碼：雲端只回她那家的保健課梯次
       if (!partnerOn && b['合作單位開的'] === true) return;   // AI 課合作單位開的一般梯次（12/09）：店裡碼模式不列（雲端照樣回：心得錄音要選得到）
+      if (state.lineId && (KITS[str(b['寫法'])] || {}).line === false) return;   // 台中 LINE 報名帶進來的（12/22）：LINE 表單是保健課的題目，不列 line: false 的課
       if (b['梯次'] && d && d >= today) keep.push({ b: b, d: d, i: i });
     });
     keep.sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : x.i - y.i; });
@@ -4474,7 +4569,7 @@ p.cn{margin:6px 0 2px}
   var G_RETRY_MS = [2000, 4000, 6000, 10000, 15000, 20000, 30000, 30000];   // 送草稿沒成功、可以重試的：等這麼久自動再送（約 2 分鐘內 8 次）
   var G_EVERY = 20000;     // 店裡電腦：開場頁、QR 畫面的名單每 20 秒更新
   var G_GUARD = 1500;      // 名單剛變（多了一位、有人做好了）這段時間內點名字不算，免得載到別人的
-  var G_GUARDED = { gSend: 1, gLoad: 1, gLoadYes: 1, gPick: 1, gLine: 1, gLineYes: 1, lPage: 1, pPage: 1, pPick: 1, pYes: 1, preOwn: 1, preUse: 1 };   // 換畫面 0.4 秒內點不算（同 GUARDED）
+  var G_GUARDED = { gSend: 1, gLoad: 1, gLoadYes: 1, gPick: 1, gLine: 1, gLineYes: 1, lPage: 1, pPage: 1, pPick: 1, pYes: 1, preOwn: 1, preUse: 1, pDirect: 1, pBack: 1 };   // 換畫面 0.4 秒內點不算（同 GUARDED）
   var G_BAD = {   // 手機：這張 QR 不能用（標題、說明；一小段一小段不拆開換行）
     expired: [['這個 QR code', '已經過期了'], ['請重新掃一次', '今天的 QR code。']],
     wrong: [['這個 QR code 不對'], ['請重新掃一次', '今天的 QR code。']],
@@ -4961,6 +5056,7 @@ p.cn{margin:6px 0 2px}
   function pHas() { return pOn() && !pListOff && (arr(pList && pList['人們']).length > 0 || arr(pList && pList['問題們']).length > 0); }
   function pStartHTML() {
     var has = pHas(), list = '<button type="button" class="btn' + (state.pre ? ' btn2' : '') + '" data-act="pPage">已有勞保資料的學員<span class="nw">（從名單選）</span></button>';
+    if (pCf()) { has = false; list = ''; }   // 先選梯次、雲端回了「梯次們」（12/22）：只有一條路，選好梯次才看那一梯的名單
     if (state.pre) {   // 從名單點進來的那一位還沒做完（從第 1 題按上一題、名單按回開始畫面）：先接著做；全新報名要先清掉她（再按一次確定）
       var nm = esc(state.pre.nm);
       return '<div class="box ok"><p>正在幫 <b>' + nm + '</b> 報名<span class="nw">（已有勞保資料）。</span></p>' +
@@ -4974,6 +5070,7 @@ p.cn{margin:6px 0 2px}
       (has ? list + '<p class="hint pnote">合作單位已經查好勞保的學員：<span class="nw">從名單點她，勞保不用再上傳。</span></p>' : '');
   }
   function pPaint() {   // 名單讀到了：開始畫面只換按鈕那一塊、第二層只換名單那一塊（搜尋框不重畫，游標不跑掉）
+    if (view === 'plist' && pFromBatch && !state.pre && pList && !(pCf() && pBatchHas(pBatchName()))) { pGoOn(); return; }   // 選好梯次時名單還沒讀到：這一梯沒有名單（或舊雲端）就直接往下問
     if (view === 'prehold' || (state.pre && !pMayResume())) render();
     else if (view === 'plist') setHTML('plistbox', pRowsHTML());
     else if (view === 'screen' && state.pos === 0 && !G_TOKEN) setHTML('pstart', pStartHTML());
@@ -4994,6 +5091,7 @@ p.cn{margin:6px 0 2px}
     });
   }
   function pPageHTML() {
+    if (pFromBatch) return pBatchPageHTML();
     return '<h1>已有勞保資料的學員</h1>' +
       '<p class="hint">合作單位已經查好勞保的學員。<span class="nw">點她的名字：</span><span class="nw">姓名和勞保會帶進來，</span>' +
       '<span class="nw">接著拍身分證、確認姓名和手機。</span></p>' +
@@ -5004,6 +5102,7 @@ p.cn{margin:6px 0 2px}
   }
   function pRowsHTML() {
     if (!pList) return pErr ? gErrBox(gWhy(pErr, '讀取名單'), RETRY[pErr.code] ? 'pReload' : '') : '<p class="hint">正在讀名單，請稍等…</p>';
+    if (pFromBatch && pCf()) return pBatchRowsHTML();
     var all = arr(pList['人們']).map(obj), q = half(pQuery).replace(/\s+/g, ''), left = 0;
     all.forEach(function (p) { if (p['狀態'] !== '已報名') left++; });
     var hit = all.filter(function (p) { return !q || str(p['姓名']).replace(/\s+/g, '').indexOf(q) >= 0 || (/^\d+$/.test(q) && str(p['手機末三碼']).indexOf(q) >= 0); });
@@ -5013,8 +5112,9 @@ p.cn{margin:6px 0 2px}
       : '<p class="hint">名單上沒有「' + esc(pQuery) + '」。<span class="nw">換個字找，</span><span class="nw">或回開始畫面按「全新報名」。</span></p>';
     return h + '<button type="button" class="alt" data-act="pReload">重新整理名單</button>' + pBadHTML();
   }
-  function pBadHTML() {   // 自動同步讀不懂的檔（11/26；雲端只回給那個合作單位的代碼）：改了檔名，下一次同步（幾分鐘內）就會建進名單
+  function pBadHTML(only) {   // 自動同步讀不懂的檔（11/26；雲端只回給那個合作單位的代碼）：改了檔名，下一次同步（幾分鐘內）就會建進名單
     var bad = arr(pList && pList['問題們']).map(obj);
+    if (only) bad = bad.filter(function (b) { return str(b['梯次']) === only; });   // 先選梯次（12/22）：只列這一梯的
     if (!bad.length) return '';
     return '<div class="box warn pbad"><p>這幾份勞保資料需要處理，請依每一筆的原因補正。</p><ul>' +
       bad.map(function (b) { return '<li>' + esc(str(b['原名'])) + '<br>（' + esc(str(b['原因'])) + '）</li>'; }).join('') +
@@ -5026,6 +5126,55 @@ p.cn{margin:6px 0 2px}
     return '<li><button type="button" class="opt"' + (done ? ' disabled' : ' data-act="pPick" data-id="' + esc(id) + '"') +
       ' aria-label="' + esc(nm + '，' + tail + (done ? '，已報名' : '')) + '"><span class="t">' + esc(nm) +
       '<span class="sub2">' + esc(tail) + '</span>' + (done ? '<span class="b3">已報名</span>' : '') + '</span></button></li>';
+  }
+  // ---- 先選梯次的那一家（COHORT_FIRST）：選好梯次才看「這一梯」的名單（Tomi 2026-12-22：「選擇相對應的批次或日期，它自動就會有當批次已經在雲端的資料」）----
+  // 雲端 /api/preload/list 多回「梯次們」（有接雲端資料夾的梯次名稱）、每一位多「梯次」（名單上那一梯，舊名單是 ''）才走這條；
+  // 沒回（舊雲端）、沒開先選梯次的那一家照上面的舊樣子（開始畫面兩顆、所有梯次混在一起的名單）。
+  // 這一梯有名單＝名稱在「梯次們」裡、或有人的「梯次」是它；「梯次」是 '' 的舊名單每一梯都列。沒有名單的梯次不停，直接往下問。
+  var pFromBatch = false;   // 名單頁是選好梯次才進來的（只列這一梯）
+  function pCf() { return COHORT_FIRST === true && pOn() && !!pList && isArr(pList['梯次們']); }
+  function pBatchName() { return str(obj(state && state.batch)['梯次']); }
+  function pBatchHas(nm) {
+    return !!nm && (arr(pList && pList['梯次們']).indexOf(nm) >= 0 || arr(pList && pList['人們']).some(function (p) { return str(obj(p)['梯次']) === nm; }));
+  }
+  function pInBatch(p) { var b = str(obj(p)['梯次']); return !b || b === pBatchName(); }
+  function pBatchStop() {   // advance() 選好梯次那一步：這一梯有名單就先到名單頁（名單還沒讀到也先停著，讀到了沒有名單就自己往下）
+    var cur = curQ();
+    if (COHORT_FIRST !== true || !pOn() || pListOff || state.pre || state.back || state.fill || !cur || cur.type !== 'batch' || !pBatchName()) return false;
+    if (pList && !(pCf() && pBatchHas(pBatchName()))) return false;
+    pFromBatch = true; pQuery = ''; pAsk = ''; pLoadErr = '';
+    save();
+    view = 'plist'; render();
+    try { window.scrollTo(0, 0); } catch (e) { /* 舊瀏覽器 */ }
+    return true;
+  }
+  function pGoOn() {   // 她不在名單上，直接報名：照這一梯接著問（勞保自己上傳）
+    pFromBatch = false; pAsk = ''; pLoadErr = ''; pQuery = '';
+    view = 'screen';
+    go(step(QS.indexOf(qById('batch')) + 2, 1));
+  }
+  function pBatchPageHTML() {
+    return '<h1>這一梯<span class="nw">已有勞保資料的學員</span></h1>' +
+      (pBatchName() ? '<p class="lead">上課梯次：' + esc(pBatchName()) + '</p>' : '') +
+      '<p class="hint">點她的名字，<span class="nw">姓名和勞保會帶進來。</span></p>' +
+      '<label class="flabel" for="f_psearch">打姓名找</label>' +
+      '<input type="search" id="f_psearch" class="field" autocomplete="off" enterkeyhint="search" placeholder="例如：王" value="' + esc(pQuery) + '">' +
+      '<div id="plistbox">' + pRowsHTML() + '</div>' +
+      (state.pre ? '' : '<button type="button" class="btn btn2" data-act="pDirect">她不在名單上，直接報名</button>') +
+      '<div class="foot"><button type="button" class="btn btn2" data-act="' + (state.pre ? 'pHome">回開始畫面' : 'pBack">‹ 上一題') + '</button></div>';
+  }
+  function pBatchRowsHTML() {
+    var mine = arr(pList['人們']).map(obj).filter(pInBatch), q = half(pQuery).replace(/\s+/g, ''), left = 0;
+    var all = mine.filter(function (p) { return p['狀態'] !== '已報名'; });   // 還沒報名的在前
+    left = all.length;
+    all = all.concat(mine.filter(function (p) { return p['狀態'] === '已報名'; }));
+    var hit = all.filter(function (p) { return !q || str(p['姓名']).replace(/\s+/g, '').indexOf(q) >= 0 || (/^\d+$/.test(q) && str(p['手機末三碼']).indexOf(q) >= 0); });
+    var h = (all.length ? '<p class="hint pnote">還沒報名 ' + left + ' 位、已報名 ' + (all.length - left) + ' 位</p>' : '') + (pAsk ? pAskHTML(all) : '') + pLoadErr;
+    h += hit.length ? '<ol class="glist">' + hit.map(pRowHTML).join('') + '</ol>'
+      : !all.length ? '<p class="hint">這一梯的名單上還沒有人。</p>'
+      : '<p class="hint">這一梯的名單上沒有「' + esc(pQuery) + '」。<span class="nw">換個字找，</span><span class="nw">或按下面「她不在名單上，直接報名」。</span></p>';
+    return h + '<p class="hint">剛放上雲端的資料，<span class="nw">大約 5 分鐘內會出現。</span><span class="nw">沒看到請按「重新整理名單」。</span></p>' +
+      '<button type="button" class="alt" data-act="pReload">重新整理名單</button>' + pBadHTML(pBatchName() || '-');
   }
   function pAskHTML(all) {   // 這台電腦上有人做到一半：先問（同 LINE 名單）
     var p = obj(all.filter(function (x) { return str(x.id) === pAsk; })[0]), to = str(p['姓名']) || '她', now = nameOf();
@@ -5058,6 +5207,8 @@ p.cn{margin:6px 0 2px}
   }
   function pTake(d) {
     var n = Math.max(0, Math.min(MAX_DOCS, Number(d['勞保份數']) || 0)), nm = str(d['姓名']);
+    var keep = pFromBatch && pCf() && state.batch ? state.batch : null;   // 選好梯次才看名單的（12/22）：梯次就是剛才選的那一梯
+    pFromBatch = false;
     Object.keys(files).forEach(dropFile);
     wipe();
     state = fresh(); pResetResume(); pSavedFiles = false;
@@ -5065,14 +5216,15 @@ p.cn{margin:6px 0 2px}
     state.a.phone = str(d['手機']);
     state.pre = { id: str(d.id), n: n, nm: nm.slice(0, 100), own: n < 1 };
     var b = obj(d['梯次']);   // 名單上那一梯（11/26）：雲端只在那一梯能報時回（不能報的載入就擋了、講原因）
-    if (str(b['梯次']) && b['狀態'] === '開放報名') { state.batch = snap(b); state.pre.cb = str(b['梯次']); }
+    if (keep) { state.batch = keep; state.pre.cb = str(keep['梯次']); }
+    else if (str(b['梯次']) && b['狀態'] === '開放報名') { state.batch = snap(b); state.pre.cb = str(b['梯次']); }
     pQuery = ''; pAsk = ''; pLoadErr = '';
     view = 'screen'; confirmChecked = false; working = ''; docsLost = 0; pdfLost = false;
     batches = null; batchErr = null; batchGone = ''; lateOpen = null;
     resetReview();
     go(step(1, 1));
     showMsg('已經帶入 ' + nm + ' 的姓名' + (state.a.phone ? '、手機' : '') + (n ? '和勞保資料（' + n + ' 份）' : '') + '。' +
-      (state.a.phone ? '' : '\n請在手機號碼那一題向本人確認並填入。') + (state.pre.cb ? '\n上課梯次：' + state.pre.cb + '（名單上的，不用選）。' : '') + '\n接著拍身分證。', 'ok');
+      (state.a.phone ? '' : '\n請在手機號碼那一題向本人確認並填入。') + (state.pre.cb ? '\n上課梯次：' + state.pre.cb + (keep ? '。' : '（名單上的，不用選）。') : '') + '\n接著拍身分證。', 'ok');
   }
   function onPreOwn() {   // 勞保那一步「改成自己重傳」：照一般的上傳（選檔、或沒有任何紀錄）
     if (!preUse() || !curQ() || curQ().type !== 'docs') return;
@@ -5201,11 +5353,14 @@ p.cn{margin:6px 0 2px}
     }
     else if (act === 'pPage' || act === 'pHome') {   // 已有勞保資料的學員（第二層，11/25）進出
       pAsk = ''; pLoadErr = '';
+      if (act === 'pPage') pFromBatch = false;
       view = act === 'pPage' ? 'plist' : 'screen';
       render();
       try { window.scrollTo(0, 0); } catch (e) { /* 舊瀏覽器 */ }
     }
     else if (act === 'pPick') pPick(el.getAttribute('data-id'));
+    else if (act === 'pDirect') pGoOn();   // 先選梯次的名單頁（12/22）：她不在名單上
+    else if (act === 'pBack') { pFromBatch = false; pAsk = ''; pLoadErr = ''; pQuery = ''; view = 'screen'; go(QS.indexOf(qById('batch')) + 1); }   // 回選梯次
     else if (act === 'pYes' || act === 'pRetry') pPick(el.getAttribute('data-id'), true);
     else if (act === 'pNo') { pAsk = ''; setHTML('plistbox', pRowsHTML()); }
     else if (act === 'pReload') { pLoadErr = ''; pErr = null; if (view === 'prehold' && pResumeRid) { pResumeStatus = ''; render(); } else { pListLoad(true); setHTML('plistbox', pRowsHTML()); } }
