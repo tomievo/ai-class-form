@@ -44,6 +44,9 @@ var COHORT_FIRST = true;
 // 學員手機多人一起報名可以先跳過身分證（Tomi 12/25；公司設定 報名網頁.手機可跳過身分證）：false＝照舊，正反面都要拍（正本、沒開的那一家）；
 // true＝「拍身分證正面」多一顆「先跳過，到現場再處理」，照片到店裡電腦再補。發布.py 發給開了的那一家時把這一行換成 true
 var ID_LATER = true;
+// LINE 報名停用（Tomi 12/25；公司設定 報名網頁.LINE報名停用）：false＝照舊，開始畫面最下面有 LINE 報名名單（正本、沒停用的）；
+// true＝不放那一行、不讀名單、#line= 打開的不載。報名管道「合作單位 LINE 報名」的梯次不受影響。發布.py 發給停用的那一家時把這一行換成 true
+var LINE_OFF = true;
 // 現場通關碼：true＝第一次在這台電腦打開要輸入一次（記在這台電腦），每個請求帶 X-Store-Code 標頭；
 // false＝不問、不帶（雲端服務那邊的檢查也要一起拿掉）
 var 需要通關碼 = true;
@@ -392,7 +395,7 @@ p.cn{margin:6px 0 2px}
   if (G_TOKEN) { STORE_KEY = nsKey('gov_subsidy.women_ai_form.group.v1'); DB_NAME = nsKey('gov_subsidy.women_ai_form.group'); }
   // 台中 LINE 報名第二階段（主辦 11/14）：後台「台中 LINE 報名」明細按「開始做申請文件」→ 新分頁打開這一頁 #line=<lineLeads 的 id>
   // → 照開場頁點她那套載入（lLoad；只有店裡電腦，沒有通關碼先請輸入）。id 是隨機的、沒有個資
-  var LINE_WANT = G_TOKEN ? '' : (/(?:^#|&)line=(lead-[A-Za-z0-9_-]{1,60})(?:&|$)/.exec(location.hash) || [])[1] || '';
+  var LINE_WANT = G_TOKEN || LINE_OFF === true ? '' : (/(?:^#|&)line=(lead-[A-Za-z0-9_-]{1,60})(?:&|$)/.exec(location.hash) || [])[1] || '';
   // 梯次的報名管道（11/14）：台中 LINE 報名帶進來的那一位只看得到這一種梯次，其他人只看得到「一般」的（不能互相選到）
   var LINE_CH = '合作單位 LINE 報名';
   var HEADER = '【自主訓練報名資料表 v3】';          // 資料表文字沿用 v3（規格第 1 節），不改
@@ -1644,7 +1647,7 @@ p.cn{margin:6px 0 2px}
       // 列印站只給店裡的電腦：學員自己的手機上不放這顆（點進去會看到別人的名字）；手機、平板要用就開 #列印站 網址
       // 寫手（開了寫手代碼的那一家，名字不是「主辦」）也不放：列印站只認店裡的碼（KNOWN 204）
       (TOUCH || stWriter() ? '' : '<div class="foot"><button type="button" class="btn btn2" data-act="station">列印站（店裡電腦用）</button></div>') +
-      (TOUCH || partnerOn ? '' : '<div id="llist">' + lLinkHTML() + '</div>') +   // 保健課 LINE 報名名單：開始畫面最下面一行小連結，點進去才是名單（11/25）
+      (TOUCH || partnerOn || LINE_OFF === true ? '' : '<div id="llist">' + lLinkHTML() + '</div>') +   // 保健課 LINE 報名名單：開始畫面最下面一行小連結，點進去才是名單（11/25）
       (CODE_ON && (!WRITER_CODES || partnerOn) ? '<div class="foot"><button type="button" class="linkbtn" data-act="code">更換通關碼</button></div>' : '');
   }
 
@@ -4944,7 +4947,7 @@ p.cn{margin:6px 0 2px}
       '<button type="button" class="btn btn2" data-act="gLineNo">回去繼續做</button></div>';
   }
   function lListLoad(force) {
-    if (!API || TOUCH || G_TOKEN || partnerOn || lListBusy || (lListOff && !force) || codeMissing()) return;
+    if (LINE_OFF === true || !API || TOUCH || G_TOKEN || partnerOn || lListBusy || (lListOff && !force) || codeMissing()) return;
     if (!force && Date.now() - lListAt < G_EVERY / 2) return;
     lListBusy = true;
     api('GET', '/api/line/list', null, G_WAIT.list, function (r) {

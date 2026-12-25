@@ -14,6 +14,9 @@
 var SERVICE_URL = 'https://gov-subsidy-450277428146.asia-east1.run.app';
 // LINE 官方帳號「重返職場課程小幫手」(@448zgoco) 的 LIFF（LINE Login channel 2012611129，Full 大小）
 var LIFF_ID = '2012611129-fosoTGjj';
+// LINE 報名停用（Tomi 12/25；公司設定 報名網頁.LINE報名停用）：true＝打開只有一句「這裡已經不收報名了」，沒有題目、不載 LIFF、不連網。
+// 正本 false；表單/發布.py 發布時照公司設定換
+var LINE_OFF = true;
 </script>
 <!--
   台中 LINE 報名：第一階段報名資料（2026-11-14，場「台中｜LINE 進來就填表」；規格 docs/規格_現場報名雲端版.md 第 15 節）
@@ -87,6 +90,10 @@ textarea.field{min-height:150px;resize:vertical}
 <script>
 (function () {
   'use strict';
+  if (LINE_OFF === true) {
+    document.getElementById('app').innerHTML = '<p class="big center">這裡已經不收報名了</p>';
+    return;
+  }
   var STORE_KEY = 'gov_subsidy.taichung_line_form.v1';
   var HEADER = '【台中 LINE 第一階段報名資料】';   // 資料表第一行（雲端 台中LINE.表頭 一樣）
   var EMPTY = '（未填）';
