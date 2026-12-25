@@ -41,6 +41,9 @@ var LATE_SIGNUP = false;
 // 報名一開始先選梯次（Tomi 12/10，docs/規劃_寫法跟著課程走_1210.md 第 4 批；公司設定 報名網頁.先選梯次）：false＝照舊，選梯次是最後一題（正本、沒開的那一家）；
 // true＝輸入代碼之後第一題就選梯次，之後的題目照那一梯的課程（雲端 /api/batches 每一梯的「寫法」）問。發布.py 發給開了的那一家時把這一行換成 true
 var COHORT_FIRST = true;
+// 學員手機多人一起報名可以先跳過身分證（Tomi 12/25；公司設定 報名網頁.手機可跳過身分證）：false＝照舊，正反面都要拍（正本、沒開的那一家）；
+// true＝「拍身分證正面」多一顆「先跳過，到現場再處理」，照片到店裡電腦再補。發布.py 發給開了的那一家時把這一行換成 true
+var ID_LATER = true;
 // 現場通關碼：true＝第一次在這台電腦打開要輸入一次（記在這台電腦），每個請求帶 X-Store-Code 標頭；
 // false＝不問、不帶（雲端服務那邊的檢查也要一起拿掉）
 var 需要通關碼 = true;
@@ -457,7 +460,7 @@ p.cn{margin:6px 0 2px}
     // 拍照：檔案存在這台電腦的 IndexedDB；fileKind＝送出時的「種類」
     // skip＝她不想拍身分證時不問（不用 when：拍照題照舊不算條件題）
     { id: 'idFront', type: 'photo', fileKind: '身分證正面', title: '拍身分證正面', hint: '有大頭照的那一面', skip: noIdOn },
-    { id: 'idBack', type: 'photo', fileKind: '身分證反面', title: '拍身分證反面', hint: '有地址的那一面', skip: noIdOn },
+    { id: 'idBack', type: 'photo', fileKind: '身分證反面', title: '拍身分證反面', hint: '有地址的那一面', skip: function () { return noIdOn() || idLaterOn(); } },
     // 她不想拍身分證（10/28）：改成照卡片打這三題，不進題目輸出（buildText 跟 NO_ID_LINE 一起放）；soft＝寫法怪只提醒一次、不擋
     { id: 'idNum', type: 'text', req: true, kind: 'idno', short: '身分證字號', when: noIdOn, soft: idNumOdd,
       title: '身分證字號', hint: '拿她的身分證，照正面打\n英文字母 1 個＋數字 9 個' },
@@ -929,6 +932,10 @@ p.cn{margin:6px 0 2px}
 
   // ---------- 她不想拍身分證（10/28；店裡電腦才有，手機一起報名沒有那顆按鈕；11/19 起寫手代碼、店裡碼的手機平板也有） ----------
   function noIdOn() { return state.noId === true; }
+  // 學員手機先跳過身分證（12/25）：正面那一題留著（按「上一題」回得去、改拍就拍），反面不問；兩面都不送，雲端照這一鍵收
+  function idLaterOn() { return ID_LATER === true && !!G_TOKEN && state.idLater === true; }
+  // 店裡電腦：手機填好載進來的，照片在手機上拍好了就不給「身分證欄位留空」；台中 LINE 報名帶進來的、手機上先跳過的（12/25）給
+  function noIdFill() { return !state.fill || !!state.lineId || (ID_LATER === true && state.idLater === true); }
   // 地址欄位留空（保健課，11/26）：身分證欄位留空的人在打戶籍地址那題按（state.noAddr）；拍了身分證的人在「現在住的地址」那題選
   function noAddrOn() { return isHealth() && (state.noId ? state.noAddr === true : state.a.live === NO_ADDR_T); }
   // 讀取時送的資料表有沒有那一行（核對頁、產生看這個：雲端也是看資料表）
@@ -999,6 +1006,7 @@ p.cn{margin:6px 0 2px}
       .slice(0, MAX_DOCS).map(function (x) { return { k: x.k, label: str(x.label), mime: x.mime, size: Number(x.size) || 0 }; });
     s.noLabor = d.noLabor === true && !s.docs.length;
     s.noId = d.noId === true && (noIdOk() || preOk(d.pre));   // 她不想拍身分證（10/28）：只有店裡電腦、寫手代碼、店裡碼的手機平板（11/19；loadWriter 在 load 前跑）
+    if (ID_LATER === true && d.idLater === true && (G_TOKEN || d.fill === true)) s.idLater = true;   // 手機上先跳過身分證（12/25；按了才有這一鍵）
     if (d.noAddr === true && s.noId && hl) s.noAddr = true;   // 地址欄位留空（保健課，11/26；按了才有這一鍵，其他人存的跟以前一樣）
     if (d.batch && typeof d.batch === 'object' && typeof d.batch['梯次'] === 'string') s.batch = d.batch;
     if (BATCH_REGIONS === true && (d.rg === 'all' || REGION_ORDER.indexOf(d.rg) >= 0)) s.rg = d.rg;   // 選梯次寫手按的區（KNOWN 199；沒按＝沒有這一鍵）
@@ -1264,6 +1272,7 @@ p.cn{margin:6px 0 2px}
   function check(q) {
     if (q.type === 'photo') {
       if (working === q.id) return '照片還在處理，請等一下。';
+      if (!files[q.id] && idLaterOn()) return '';   // 先跳過，到店裡電腦再補（12/25）
       if (!files[q.id]) return '請按「' + (TOUCH ? '打開相機拍照' : '選擇照片檔') + '」，拍' + q.fileKind + '。';
       return '';
     }
@@ -1698,8 +1707,10 @@ p.cn{margin:6px 0 2px}
     if (q.type === 'batch') h += '<p class="how">點一個梯次</p>';
     if (q.type === 'photo') {
       h += fileHTML(q);
-      if (q.id === 'idFront' && noIdOk() && (!state.fill || state.lineId) && working !== q.id)   // 10/28：店裡電腦才有、11/19 起寫手代碼、店裡碼的手機平板也有（noIdOk；手機填好載進來的不給：照片在手機上拍好了；台中 LINE 報名帶進來的給，11/14）；拍過的照片按了會刪掉
+      if (q.id === 'idFront' && noIdOk() && noIdFill() && working !== q.id)   // 10/28：店裡電腦才有、11/19 起寫手代碼、店裡碼的手機平板也有（noIdOk；手機填好載進來的不給：照片在手機上拍好了；台中 LINE 報名帶進來的、手機上先跳過的給，見 noIdFill）；拍過的照片按了會刪掉
         h += '<button type="button" class="btn btn2 sm" data-act="noId">身分證欄位留空，<span class="nw">之後自己貼影本</span></button>';
+      if (ID_LATER === true && G_TOKEN && q.id === 'idFront' && working !== q.id)   // 學員手機（12/25）
+        h += '<button type="button" class="btn btn2 sm" data-act="idLater">先跳過，<span class="nw">到現場再處理</span></button>';
     } else if (q.type === 'docs') {
       h += docsHTML(q);
     } else if (q.type === 'batch') {
@@ -4083,6 +4094,7 @@ p.cn{margin:6px 0 2px}
     dropFile(q.id);
     files[q.id] = f;
     state.had[q.id] = true;
+    if (idLaterOn()) delete state.idLater;   // 先跳過了又回來拍（12/25）：照原本的，反面也要拍
     save();
     idbPut(q.id, f);   // 存進這台電腦：網頁重新打開不用重拍
     refresh(q);
@@ -4143,12 +4155,20 @@ p.cn{margin:6px 0 2px}
   // 她不想拍身分證（10/28）：拍過的照片刪掉（不留在這台電腦），改問字號、生日、戶籍地址；「改成拍身分證」回第 1 題，打的字清掉
   function onNoId() {
     var q = curQ();
-    if (!q || q.id !== 'idFront' || !noIdOk() || (state.fill && !state.lineId) || working) return;
+    if (!q || q.id !== 'idFront' || !noIdOk() || !noIdFill() || working) return;
     ['idFront', 'idBack'].forEach(function (k) { dropFile(k); idbDel(k); delete state.had[k]; });
     if (state.a.live === NO_ADDR_T) { delete state.a.live; state.noAddr = true; }   // 地址欄位留空（保健課，11/26）：改到打戶籍地址那題記著
     state.noId = true;
     // 台中 LINE 報名帶進來的（11/14）：電腦上要補的題多這三題（「上一題」、第幾題／共幾題才算得到）
     if (state.fill) ['idNum', 'idBirth', 'idAddr'].forEach(function (k) { if (state.fillQs.indexOf(k) < 0) state.fillQs.push(k); });
+    advance();
+  }
+  // 學員手機按「先跳過，到現場再處理」（12/25）：拍過的也不送，正面、反面一起跳過
+  function onIdLater() {
+    var q = curQ();
+    if (ID_LATER !== true || !G_TOKEN || !q || q.id !== 'idFront' || working) return;
+    ['idFront', 'idBack'].forEach(function (k) { dropFile(k); idbDel(k); delete state.had[k]; });
+    state.idLater = true;
     advance();
   }
   function onUseId() {
@@ -4689,10 +4709,11 @@ p.cn{margin:6px 0 2px}
       if (err) { state.back = SUBMIT; go(i + 1); showMsg('這題還沒填好：' + err); return; }
     }
     busy = true;
-    makeFiles([{ k: 'idFront', kind: '身分證正面' }, { k: 'idBack', kind: '身分證反面' }], function (out, gone) {
+    makeFiles(idLaterOn() ? [] : [{ k: 'idFront', kind: '身分證正面' }, { k: 'idBack', kind: '身分證反面' }], function (out, gone) {
       busy = false;
       if (!out) { fileGone(gone.k); return; }
       var data = { t: G_TOKEN, '姓名': nameOf(), '手機': textOf(qById('phone')), '資料表': buildText(), '答案': gAnswers(), '檔案': out };
+      if (idLaterOn()) data['跳過身分證'] = true;   // 12/25：雲端看到這一鍵才收沒有照片的
       if (state.pend && sigOf(data) === state.pendSig) data['編號'] = state.pend;   // 上次已經存了一列、內容沒改：帶著（不多一列）
       if (!API) {
         console.log('測試模式：沒有連雲端服務。要送出的草稿（檔案內容省略）：\n' + JSON.stringify(preview(data), null, 2));
@@ -4859,13 +4880,14 @@ p.cn{margin:6px 0 2px}
     });
     if (b['狀態'] === '開放報名') state.batch = snap(b);   // 那一梯還能報：不用再選
     state.fill = true;
+    if (ID_LATER === true && d['跳過身分證'] === true) state.idLater = true;   // 手機上先跳過身分證（12/25）：這裡補拍，或按「身分證欄位留空」
     state.fillQs = QS.filter(gapOf).map(function (q) { return q.id; });   // 電腦上只補這幾題；上一題也只在這幾題之間（主辦 10/23）
     state.fillNo = no; state.fillName = str(d['姓名']); state.fillRid = rid || 0;
     view = 'screen'; confirmChecked = false; working = ''; docsLost = 0; pdfLost = false;
     batches = null; batchErr = null; batchGone = ''; lateOpen = null;
     resetReview();
     go(nextGap(1));
-    showMsg('已經拿到' + (no ? '第 ' + no + ' 號 ' : '') + str(d['姓名']) + ' 在手機上填的答案和身分證照片。\n接著補還沒答的題目。', 'ok');
+    showMsg('已經拿到' + (no ? '第 ' + no + ' 號 ' : '') + str(d['姓名']) + ' 在手機上填的答案' + (state.idLater ? '。\n身分證還沒拍，先補身分證。' : '和身分證照片。\n接著補還沒答的題目。'), 'ok');
   }
 
   // ---- 店裡電腦：開場頁「台中 LINE 報名、還沒做的」（11/14，規格 15-4）----
@@ -5451,7 +5473,7 @@ p.cn{margin:6px 0 2px}
     return null;
   }
   var GUARDED = { start: 1, resume: 1, opt: 1, next: 1, back: 1, send: 1, edit: 1, batch: 1, gen: 1, codeOk: 1, endAsk: 1, nextAsk: 1, reeditAsk: 1,
-    station: 1, stPrint: 1, retry: 1, noLabor: 1, noId: 1, useId: 1, noAddr: 1, useAddr: 1, redo: 1, dl: 1 };
+    station: 1, stPrint: 1, retry: 1, noLabor: 1, noId: 1, useId: 1, idLater: 1, noAddr: 1, useAddr: 1, redo: 1, dl: 1 };
 
   app.addEventListener('click', function (e) {
     var el = actEl(e.target);
@@ -5471,6 +5493,7 @@ p.cn{margin:6px 0 2px}
       case 'noLabor': onNoLabor(); break;
       case 'noId': onNoId(); break;
       case 'useId': onUseId(); break;
+      case 'idLater': onIdLater(); break;
       case 'noAddr': onNoAddr(); break;
       case 'useAddr': onUseAddr(); break;
       case 'batch': onBatch(Number(el.getAttribute('data-i'))); break;
