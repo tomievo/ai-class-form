@@ -123,6 +123,7 @@ h1{font-size:32px;line-height:1.35;font-weight:800;margin:32px 0 20px}
 .bt .t{display:block}
 .b1{display:block;font-size:26px;font-weight:800}
 .b2{display:block;font-size:22px;font-weight:600}
+.b2.pown{display:table;margin:6px 0 4px;padding:2px 12px;border-radius:6px;background:#075e6b;color:#fff;font-weight:800}
 .b3{display:block;margin-top:4px;font-size:22px;font-weight:800}
 .opt:disabled{border-style:dashed;border-color:#7a7a7a;background:#e6e6e6;color:#333;-webkit-text-fill-color:#333;opacity:1;cursor:not-allowed}
 .opt:disabled .mark{border-color:#7a7a7a;background:#e6e6e6}
@@ -1283,7 +1284,7 @@ p.cn{margin:6px 0 2px}
   }
   function batchLines(b) {
     return '<b>' + esc(str(b['梯次']) + ' ' + str(b['上課時間'])) + '</b>' + (COHORT_FIRST === true ? '<br>課程：' + esc(courseOf(b)) : '') +
-      '<br>地點：' + esc(b['上課地點'] || '（未定）') + '<br>辦訓單位：' + esc(b['辦訓單位'] || '（未定）');
+      '<br>地點：' + esc(b['上課地點'] || '（未定）') + '<br>辦訓單位：' + esc(b['辦訓單位'] || '（未定）') + (partnerOwner(b) ? '<br>開班：' + esc(partnerOwner(b)) : '');
   }
   // 先選梯次（COHORT_FIRST，12/10）：梯次的課程（課程名稱；雲端沒給就寫寫法的名稱）。確認頁、核對頁、選梯次清單、補問的提示用
   function courseOf(b) { return str(obj(b)['課程名稱']) || (KITS[batchKit(b)] || {}).name || '（未定）'; }
@@ -1844,7 +1845,11 @@ p.cn{margin:6px 0 2px}
     return m ? '<span>' + esc(m[1]) + '</span><span>' + esc(m[2]) + '</span>' : '<span>' + esc(t) + '</span>';
   }
   // 梯次是誰開的（KNOWN 198，只有亞拿：雲端開了召集人追蹤才回「開班」）：按鈕裡多一行「開班：○○」；沒有就什麼都不多（沒開的那一家照舊）
+  // 合作單位開的一般梯次（主辦 12/26：店裡碼也要選得到、加標籤好辨識）：多一行青色的「開班：○○」（雲端沒給名稱就寫「合作單位」）
+  function partnerOwner(b) { return obj(b)['合作單位開的'] === true ? str(b['合作單位名稱']) || '合作單位' : ''; }
   function ownerLine(b) {
+    var p = partnerOwner(b);
+    if (p) return '<span class="b2 pown">開班：' + esc(p) + '</span>';
     return str(b['開班']) ? '<span class="b2">開班：' + esc(str(b['開班'])) + '</span>' : '';
   }
   // 截止後可補報（主辦 11/25；只有 LATE_SIGNUP 是 true 的那一家、一般報名；保健課那幾條路〔isHealth：LINE 報名、合作單位的代碼、已有勞保資料的名單，只列合作單位的梯次〕照舊）：雲端說「可補報」的已截止梯次（離開課日還有 20 天以上）
@@ -1998,7 +2003,7 @@ p.cn{margin:6px 0 2px}
     var last = late ? '已過報名截止日' + (end ? '（' + Number(end.slice(4, 6)) + '/' + Number(end.slice(7, 9)) + '）' : '') + '，申請要趕快寄'
       : ok ? left : (b['狀態'] || '不能報名') + '，不能選';
     var course = twoCourses() || manyCourses() ? courseOf(b) : '';   // 先選梯次（12/10）：清單上不只一門課也寫   // 保健課兩門課的梯次都在清單上（12/09）：每一梯寫課程，免得選錯課
-    var say = str(b['梯次']) + ' ' + str(b['上課時間']) + '，' + (course ? course + '，' : '') + (str(b['開班']) ? '開班：' + str(b['開班']) + '，' : '') + last;
+    var say = str(b['梯次']) + ' ' + str(b['上課時間']) + '，' + (course ? course + '，' : '') + (partnerOwner(b) || str(b['開班']) ? '開班：' + (partnerOwner(b) || str(b['開班'])) + '，' : '') + last;
     return '<button type="button" class="opt bt" data-act="batch" data-i="' + i + '" role="radio" aria-label="' + esc(say) + '" aria-checked="' + (on ? 'true' : 'false') + '"' + (ok ? '' : ' disabled') + '>' +
       '<span class="mark">' + CHECK + '</span><span class="t">' +
       '<span class="b1">' + titleSpans(str(b['梯次'])) + ' <span>' + esc(str(b['上課時間'])) + '</span></span>' +
@@ -4286,7 +4291,6 @@ p.cn{margin:6px 0 2px}
       b = obj(b);
       var d = normDate(b['開課日']);
       if ((b['管道'] === LINE_CH) !== isHealth()) return;   // 合作單位的代碼：雲端只回她那家的保健課梯次
-      if (!partnerOn && b['合作單位開的'] === true) return;   // AI 課合作單位開的一般梯次（12/09）：店裡碼模式不列（雲端照樣回：心得錄音要選得到）
       if (state.lineId && (KITS[str(b['寫法'])] || {}).line === false) return;   // 台中 LINE 報名帶進來的（12/22）：LINE 表單是保健課的題目，不列 line: false 的課
       if (b['梯次'] && d && d >= today) keep.push({ b: b, d: d, i: i });
     });
@@ -4306,6 +4310,7 @@ p.cn{margin:6px 0 2px}
   function snap(b) {
     var s = {};
     ['梯次', '開課日', '星期', '上課時間', '上課地點', '辦訓單位', '課程名稱', '剩餘', '寄件截止'].forEach(function (k) { if (b[k] != null) s[k] = b[k]; });
+    if (b['合作單位開的'] === true) { s['合作單位開的'] = true; if (str(b['合作單位名稱'])) s['合作單位名稱'] = str(b['合作單位名稱']); }   // 確認頁也寫「開班：○○」（12/26）；自己的班存的跟以前一樣
     if (COHORT_FIRST === true && typeof b['寫法'] === 'string') s['寫法'] = b['寫法'];   // 先選梯次（12/10）：題目照這一梯的寫法；沒開的那一家存的跟以前一樣
     return s;
   }
@@ -5522,7 +5527,7 @@ p.cn{margin:6px 0 2px}
       if (!r.ok) { if (codeRejected(r)) return; gq.err = r; render(); return; }
       var t = todayTW();
       gq.solo = [];   // 手機上沒有題目的課（12/16，KITS 的 solo）：這種梯次不列，寫一句請在電腦報名
-      gq.batches = arr(r.data['梯次']).map(obj).filter(function (b) { var d = normDate(b['開課日']); return b['狀態'] === '開放報名' && d && d >= t && (partnerOn || b['合作單位開的'] !== true); })   // AI 課合作單位開的不列（12/09）
+      gq.batches = arr(r.data['梯次']).map(obj).filter(function (b) { var d = normDate(b['開課日']); return b['狀態'] === '開放報名' && d && d >= t; })   // AI 課合作單位開的也列（Tomi 12/26），多一行「開班：○○」
         .filter(function (b) { var s = kitFlag(b, 'solo'); if (s && gq.solo.indexOf(s) < 0) gq.solo.push(s); return !s; })
         .sort(function (x, y) { return normDate(x['開課日']) < normDate(y['開課日']) ? -1 : normDate(x['開課日']) > normDate(y['開課日']) ? 1 : 0; });
       render();
