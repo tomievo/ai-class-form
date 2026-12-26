@@ -47,6 +47,15 @@ var ID_LATER = true;
 // LINE 報名停用（Tomi 12/25；公司設定 報名網頁.LINE報名停用）：false＝照舊，開始畫面最下面有 LINE 報名名單（正本、沒停用的）；
 // true＝不放那一行、不讀名單、#line= 打開的不載。報名管道「合作單位 LINE 報名」的梯次不受影響。發布.py 發給停用的那一家時把這一行換成 true
 var LINE_OFF = true;
+// 身分證資料可以留空（Tomi 12/25「有些人就是很怕個資外洩」；公司設定 報名網頁.身分證資料可留空）：false＝照舊，身分證欄位留空的人
+// 字號、出生日期都要打（正本、沒開的那一家）；true＝這兩題多一顆「跳過，印出來自己手寫」，文件上那一格留白。發布.py 發給開了的那一家時把這一行換成 true
+var ID_BLANK = true;
+// 學員手機多人一起報名多填幾題（Tomi 12/25；公司設定 報名網頁.手機多填）：false＝照舊（正本、沒開的那一家）；true＝手機上多問地址（縣市、區用選的）、
+// 最拿手的事、希望上班地點、其他補充，跳過拍身分證的人接著在手機打戶籍地址（字號、生日照 ID_BLANK），到店裡電腦不再補問。發布.py 發給開了的那一家時把這一行換成 true
+var G_MORE = true;
+// 手機填好的人：別台電腦正在處理的不能點（Tomi 12/25「三個人同時在操作…必須避免這種衝突」；公司設定 報名網頁.名單佔位）：false＝照舊（正本、沒開的那一家）；
+// true＝點她時先跟雲端佔位，別台的名單上她那一格寫「別台電腦正在處理」。發布.py 發給開了的那一家時把這一行換成 true
+var G_CLAIM = true;
 // 現場通關碼：true＝第一次在這台電腦打開要輸入一次（記在這台電腦），每個請求帶 X-Store-Code 標頭；
 // false＝不問、不帶（雲端服務那邊的檢查也要一起拿掉）
 var 需要通關碼 = true;
@@ -141,6 +150,8 @@ h1{font-size:32px;line-height:1.35;font-weight:800;margin:32px 0 20px}
 .flabel{display:block;font-size:22px;font-weight:800;margin:8px 0}
 .field{display:block;width:100%;min-height:72px;padding:14px 16px;border:3px solid var(--ink2);border-radius:14px;background:#fff;color:var(--ink);font-size:26px;line-height:1.4;-webkit-appearance:none;appearance:none}
 textarea.field{min-height:150px;resize:vertical}
+select.field{padding-right:52px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 9l7 7 7-7' fill='none' stroke='%23111' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:28px 28px}
+.addr textarea.field{min-height:110px}
 .field:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--pri)}
 .follow{margin:0 0 6px}
 .code{font-size:36px;letter-spacing:.3em}
@@ -411,6 +422,9 @@ p.cn{margin:6px 0 2px}
   // 資料表多這一行（規格 2-2）；雲端照那一梯的上課地點決定分署，申請表、切結書、信封的地址印空白
   var NO_ADDR_T = '地址欄位留空';
   var NO_ADDR_LINE = '地址欄位：留空，本人自己手寫';
+  // 身分證字號、出生日期可以留空（Tomi 12/25「有些人就是很怕個資外洩…印下來…再自己手寫」，ID_BLANK；KNOWN 358）：身分證欄位留空的人
+  // 打字號、生日那兩題多一顆「跳過」，那一題的答案記成這幾個字，資料表照寫「身分證字號：留空，本人自己手寫」；雲端看到就不當缺必填、文件上印空白
+  var BLANK_T = '留空，本人自己手寫';
   var API = typeof SERVICE_URL === 'string' ? SERVICE_URL.trim().replace(/\/+$/, '') : '';
   var GUARD_MS = 400;    // 換畫面後這段時間內的點擊不算（防連點點到下一題）
   var WAIT_MS = { batches: 45000, read: 280000, gen: 280000, recent: 45000, packet: 90000, judge: 20000, word: 90000 };   // 讀梯次、讀取資料、產生申請文件、列印站的名單和文件、核對頁的預覽、轉 Word 最多等多久，超過當沒成功
@@ -465,11 +479,11 @@ p.cn{margin:6px 0 2px}
     { id: 'idFront', type: 'photo', fileKind: '身分證正面', title: '拍身分證正面', hint: '有大頭照的那一面', skip: noIdOn },
     { id: 'idBack', type: 'photo', fileKind: '身分證反面', title: '拍身分證反面', hint: '有地址的那一面', skip: function () { return noIdOn() || idLaterOn(); } },
     // 她不想拍身分證（10/28）：改成照卡片打這三題，不進題目輸出（buildText 跟 NO_ID_LINE 一起放）；soft＝寫法怪只提醒一次、不擋
-    { id: 'idNum', type: 'text', req: true, kind: 'idno', short: '身分證字號', when: noIdOn, soft: idNumOdd,
+    { id: 'idNum', type: 'text', req: true, kind: 'idno', short: '身分證字號', when: idTypeOn, soft: idNumOdd,
       title: '身分證字號', hint: '拿她的身分證，照正面打\n英文字母 1 個＋數字 9 個' },
-    { id: 'idBirth', type: 'text', req: true, kind: 'birth', short: '出生日期', when: noIdOn, soft: birthOdd, ph: '例 055/03/12',
+    { id: 'idBirth', type: 'text', req: true, kind: 'birth', short: '出生日期', when: idTypeOn, soft: birthOdd, ph: '例 055/03/12',
       title: '出生日期', hint: '照身分證正面，寫民國年/月/日' },
-    { id: 'idAddr', type: 'text', req: true, lines: true, short: '戶籍地址', when: noIdOn,
+    { id: 'idAddr', type: 'text', req: true, lines: true, short: '戶籍地址', when: idTypeOn,
       title: '戶籍地址', hint: '照身分證背面寫，從縣市寫到幾號幾樓' },
     { id: 'name', type: 'text', req: true, ac: 'name', out: '姓名',
       title: '你的姓名', hint: '跟身分證上的名字一樣' },
@@ -906,6 +920,7 @@ p.cn{margin:6px 0 2px}
   function isSel(q, o) { return q.type === 'single' ? state.a[q.id] === o.t : selOf(q).indexOf(o.t) >= 0; }
   function textOf(q) {
     var v = state.a[q.id];
+    if (blankOn(q)) return BLANK_T;   // 字號、生日留空（12/25）：照寫這幾個字，不整理
     return q.kind === 'tel' ? normPhone(v) : q.kind === 'email' ? normEmail(v) : q.kind === 'idno' ? normId(v) :
       q.kind === 'birth' ? normDate(v) || clean(v) : clean(v);
   }
@@ -935,6 +950,14 @@ p.cn{margin:6px 0 2px}
 
   // ---------- 她不想拍身分證（10/28；店裡電腦才有，手機一起報名沒有那顆按鈕；11/19 起寫手代碼、店裡碼的手機平板也有） ----------
   function noIdOn() { return state.noId === true; }
+  // 身分證用打的：店裡按了「身分證欄位留空」，或學員手機上跳過了拍照（G_MORE，12/25：接著在手機上打字號、生日、戶籍地址，到店裡電腦不再補問）
+  function idTypeOn() { return noIdOn() || (G_MORE === true && idLaterOn()); }
+  // 學員手機一起報名、開了多填的那一家（G_MORE，12/25）
+  function gMore() { return G_MORE === true && !!G_TOKEN; }
+  // 字號、生日那一格她要留空（ID_BLANK，12/25）：按了「跳過」
+  function blankOn(q) { return ID_BLANK === true && !!q && (q.id === 'idNum' || q.id === 'idBirth') && state.a[q.id] === BLANK_T; }
+  // 讀取時送的資料表那一格是不是留空（核對頁、產生看這個：雲端也是看資料表）。k＝身分證字號、出生日期
+  function sheetBlank(k) { return ID_BLANK === true && str(state.sheet || buildText()).split('\n').indexOf(k + '：' + BLANK_T) >= 0; }
   // 學員手機先跳過身分證（12/25）：正面那一題留著（按「上一題」回得去、改拍就拍），反面不問；兩面都不送，雲端照這一鍵收
   function idLaterOn() { return ID_LATER === true && !!G_TOKEN && state.idLater === true; }
   // 店裡電腦：手機填好載進來的，照片在手機上拍好了就不給「身分證欄位留空」；台中 LINE 報名帶進來的、手機上先跳過的（12/25）給
@@ -956,7 +979,7 @@ p.cn{margin:6px 0 2px}
   // 只提醒、不擋（Working Rule 9）：提醒一次，同樣的字再按一次就照送；雲端判讀還會跟勞保表頭比
   function idNumOdd() {
     var v = textOf(qById('idNum'));
-    return v && !idOk(v) ? '「' + v + '」好像不對：\n英文字母 1 個＋數字 9 個，檢查碼算不過。\n請再對一次她的身分證。\n確定沒打錯（例：居留證號），再按一次「' + nextLabel(qById('idNum')) + '」。' : '';
+    return v && !idOk(v) ? '「' + v + '」好像不對：\n英文字母 1 個＋數字 9 個，檢查碼算不過。\n請再對一次' + (G_TOKEN ? '' : '她的') + '身分證。\n確定沒打錯（例：居留證號），再按一次「' + nextLabel(qById('idNum')) + '」。' : '';
   }
   function birthOdd() {
     var v = clean(state.a.idBirth);
@@ -1217,7 +1240,7 @@ p.cn{margin:6px 0 2px}
         lines.push(q.out + '：' + (r[0] || EMPTY), q.out2 + '：' + (r[1] || EMPTY));
       } else lines.push(q.out + '：' + outValue(q));
     });
-    if (state.noId) {   // 她不想拍身分證（10/28）：雲端看到這行就不要身分證照片，身分證照下面三行（現場照卡片打的）
+    if (idTypeOn()) {   // 她不想拍身分證（10/28）：雲端看到這行就不要身分證照片，身分證照下面三行（現場照卡片打的；12/25 G_MORE：她在手機上打的）
       lines.push(NO_ID_LINE);
       [['身分證字號', 'idNum'], ['出生日期', 'idBirth'], ['戶籍地址', 'idAddr']].forEach(function (x) { lines.push(x[0] + '：' + (x[1] === 'idAddr' && noAddrOn() ? EMPTY : textOf(qById(x[1])) || EMPTY)); });
     }
@@ -1298,6 +1321,8 @@ p.cn{margin:6px 0 2px}
     }
     if (q.type === 'text') {
       if (q.id === 'idAddr' && noAddrOn()) return '';   // 地址欄位留空（保健課，11/26）
+      if (blankOn(q)) return '';   // 字號、生日留空（12/25）
+      if (addrPick(q.id)) return addrErr(q.id);   // 手機上的地址（G_MORE，12/25）：縣市、區用選的
       var v = textOf(q);
       if (q.kind === 'email' && !v && !q.req) return '';   // 不是必填的 Email 沒填（現在都必填，留著給 req 改回 false）
       if (q.kind === 'tel') {
@@ -1322,6 +1347,7 @@ p.cn{margin:6px 0 2px}
       if (lineText(q)) return '';
       var o = optByT(q, state.a[q.id]);
       if (!o) return '請點一個答案。';
+      if (fOf(o) && addrPick(q.id + '_t')) return addrErr(q.id + '_t');   // 手機上的地址（G_MORE，12/25）
       if (fOf(o) && o.f.req && !followText(q)) return o.f.label + '。';
     }
     return '';
@@ -1700,8 +1726,8 @@ p.cn{margin:6px 0 2px}
     h += '<h2 class="qt" id="qt" tabindex="-1">' + (isArr(tt) ? tt.map(function (s) { return '<span class="nw">' + esc(s) + '</span>'; }).join('') : esc(tt)) + '</h2>';
     if (q.how) h += '<p class="how">' + esc(q.how) + '</p>';   // 標題下面的藍字（介紹人那一題，KNOWN 192）
     h += kitAskHTML(q);   // 先選梯次（12/10）：換課之後補問的題目上面寫一行
-    if (q.hint && !(q.id === 'idAddr' && noAddrOn())) h += '<p class="hint">' + escBr(q.lateHint && lateMode() ? q.lateHint : q.hint) + '</p>';   // 截止後可補報（保健課那幾條路照原本的）
-    if (G_TOKEN && q.id === 'live') h += '<p class="hint">不一樣的話，地址等一下到電腦前再寫</p>';   // 手機一起報名：地址不在手機上打（10/22 驗收）
+    if (q.hint && gHint(q) !== '' && !(q.id === 'idAddr' && noAddrOn()) && !blankOn(q)) h += '<p class="hint">' + escBr(gHint(q) !== null ? gHint(q) : q.lateHint && lateMode() ? q.lateHint : q.hint) + '</p>';   // 截止後可補報（保健課那幾條路照原本的）
+    if (G_TOKEN && q.id === 'live' && G_MORE !== true) h += '<p class="hint">不一樣的話，地址等一下到電腦前再寫</p>';   // 手機一起報名：地址不在手機上打（10/22 驗收）
     if (q.plan && !G_TOKEN) h += '<p class="hint">這題會寫進計畫書，請帶她想清楚</p>';   // 給現場人員看，不輸出（學員自己的手機上不放）
     if (q.type === 'single') h += '<p class="how">點一個答案</p>';
     if (q.type === 'multi') h += '<p class="how">' + (q.id === 'skill' && requireApplication() ? '至少選一個，可以複選' : q.max ? '最多選 ' + q.max + ' 個' : '可以選好幾個') + '</p>';
@@ -1713,7 +1739,8 @@ p.cn{margin:6px 0 2px}
       if (q.id === 'idFront' && noIdOk() && noIdFill() && working !== q.id)   // 10/28：店裡電腦才有、11/19 起寫手代碼、店裡碼的手機平板也有（noIdOk；手機填好載進來的不給：照片在手機上拍好了；台中 LINE 報名帶進來的、手機上先跳過的給，見 noIdFill）；拍過的照片按了會刪掉
         h += '<button type="button" class="btn btn2 sm" data-act="noId">身分證欄位留空，<span class="nw">之後自己貼影本</span></button>';
       if (ID_LATER === true && G_TOKEN && q.id === 'idFront' && working !== q.id)   // 學員手機（12/25）
-        h += '<button type="button" class="btn btn2 sm" data-act="idLater">先跳過，<span class="nw">到現場再處理</span></button>';
+        h += '<button type="button" class="btn btn2 sm" data-act="idLater">' + (G_MORE === true ? '跳過，<span class="nw">之後自己貼影本</span>'   // 12/25 G_MORE：到電腦不再補問
+          : '先跳過，<span class="nw">到現場再處理</span>') + '</button>';
     } else if (q.type === 'docs') {
       h += docsHTML(q);
     } else if (q.type === 'batch') {
@@ -1721,7 +1748,9 @@ p.cn{margin:6px 0 2px}
     } else if (q.type === 'text') {
       if (q.id === 'idAddr' && noAddrOn()) h += '<div class="box ok" role="status"><p>地址欄位留空，<span class="nw">印出來她自己寫</span></p>' +
         '<p class="sub2">戶籍地址、通訊地址都不用打；申請表、切結書、信封的地址印空白</p></div>';   // 保健課（11/26）
-      else h += fieldHTML(q.id, q, 'qt');
+      else if (blankOn(q)) h += '<div class="box ok" role="status"><p>' + esc(q.short) + '留空，<span class="nw">印出來自己手寫</span></p></div>';   // 12/25
+      else if (addrPick(q.id)) h += addrHTML(q.id);   // 手機上的地址（G_MORE，12/25）：縣市、區用選的
+      else h += (gMore() && q.id === 'place' ? gPlaceHTML() : '') + fieldHTML(q.id, q, 'qt');
     } else if (q.type === 'range') {   // 兩格：從、到（例子放在格子裡）
       h += '<label class="flabel" for="f_' + q.id + '_from">從</label>' + fieldHTML(q.id + '_from', { ph: '例 100/03/01' }, '') +
         '<label class="flabel" for="f_' + q.id + '_to">到</label>' + fieldHTML(q.id + '_to', { ph: '例 105/08/31' }, '');
@@ -1739,7 +1768,10 @@ p.cn{margin:6px 0 2px}
     if (q.type !== 'photo') h += '<button type="button" class="btn" id="next" data-act="next">下一題</button>';   // 拍照題的按鈕在 fileHTML
     if (q.id === 'idAddr' && isHealth()) h += noAddrOn() ? '<button type="button" class="linkbtn" data-act="useAddr">改成打地址</button>'   // 保健課（11/26）
       : '<button type="button" class="btn btn2 sm" data-act="noAddr">地址欄位留空，<span class="nw">印出來她自己寫</span></button>';
-    if (q.when === noIdOn) h += '<p class="hint">身分證欄位留空，<span class="nw">之後影印貼在申請表上</span></p>' +
+    // 字號、生日可以留空（ID_BLANK，12/25）：跳過＝那一格印空白，她印出來自己手寫
+    if (ID_BLANK === true && (q.id === 'idNum' || q.id === 'idBirth')) h += blankOn(q) ? '<button type="button" class="linkbtn" data-act="useBlank">改成打' + esc(q.short) + '</button>'
+      : '<button type="button" class="btn btn2 sm" data-act="idBlank">跳過，<span class="nw">印出來自己手寫</span></button>';
+    if (q.when === idTypeOn && noIdOn()) h += '<p class="hint">身分證欄位留空，<span class="nw">之後影印貼在申請表上</span></p>' +
       '<button type="button" class="linkbtn" data-act="useId">改成拍身分證</button>';
     return h + footHTML(false);
   }
@@ -2072,7 +2104,7 @@ p.cn{margin:6px 0 2px}
   // 讀取結果 → 可以改的那一份（3-4 的格式）
   function makeFix(rd) {
     var id = obj(rd['身分證']), j = obj(rd['判讀']), na = sheetNoAddr();   // 地址欄位留空（保健課，11/26）：地址都不帶
-    return fixShape({ '姓名': sugOf(j, id, '姓名'), '身分證字號': sugOf(j, id, '身分證字號'), '出生日期': sugOf(j, id, '出生日期'),
+    return fixShape({ '姓名': sugOf(j, id, '姓名'), '身分證字號': sheetBlank('身分證字號') ? '' : sugOf(j, id, '身分證字號'), '出生日期': sheetBlank('出生日期') ? '' : sugOf(j, id, '出生日期'),   // 留空的不帶（12/25）
       '戶籍地址': na ? '' : str(id['戶籍地址']), '通訊地址': na ? '' : str(j['通訊地址']), '郵遞區號': str(j['郵遞區號']), '最後公司職稱': str(lastCo(j)['職稱']),
       '未投保工作': ngOf(j['未投保工作']), '切結分署': officeIn({ '通訊地址': j['通訊地址'] }, state.sheet, state.batch), '勞保': JSON.parse(JSON.stringify(obj(rd['勞保']))) });
   }
@@ -2268,11 +2300,15 @@ p.cn{margin:6px 0 2px}
       '<div id="areabox">' + areaHTML() + '</div>' +
       fixField('ans.email', 'Email', { im: 'email', ph: '申請表要印，請跟她核對' }) + '</div>';
   }
+  // 字號、生日留空（ID_BLANK，12/25）：那一列只寫「留空，她自己寫」（沒有格子），申請文件那一格印空白
+  function blankRow(k) {
+    return sheetBlank(k) ? '<div class="brow" id="b_' + k + '"><div class="bk">' + k + '</div><div class="bl"><span class="bv ba">留空，她自己寫</span></div></div>' : basicRow(k);
+  }
   function basicHTML() {
     if (sheetNoAddr()) return '<h2 class="st">基本資料（拿她的身分證對）</h2>' + photosHTML() +
-      basicRow('姓名') + basicRow('身分證字號') + basicRow('出生日期') + noAddrRowsHTML();
+      basicRow('姓名') + blankRow('身分證字號') + blankRow('出生日期') + noAddrRowsHTML();
     return '<h2 class="st">基本資料（拿她的身分證對）</h2>' + photosHTML() +
-      basicRow('姓名') + basicRow('身分證字號') + basicRow('出生日期') + addrRow() +
+      basicRow('姓名') + blankRow('身分證字號') + blankRow('出生日期') + addrRow() +
       '<div class="brow">' + fixField('通訊地址', '通訊地址', { lines: true, need: true }) +
       '<div id="areabox">' + areaHTML() + '</div>' +
       fixField('郵遞區號', '郵遞區號', { im: 'numeric', ph: '通訊地址的，例 820' }) +   // 郵遞區號空白不擋：申請表那格留白手寫
@@ -2930,6 +2966,8 @@ p.cn{margin:6px 0 2px}
   function seenHTML() {
     var f = state.fix, rows = [['名字', f['姓名']], ['身分證字號', normId(f['身分證字號'])],
       ['生日', twDate(f['出生日期']) ? '民國 ' + twDate(f['出生日期']) : f['出生日期']], ['戶籍地址', f['戶籍地址']]];
+    if (sheetBlank('身分證字號')) rows[1][1] = '留空，她自己寫';   // 字號、生日留空（12/25）
+    if (sheetBlank('出生日期')) rows[2][1] = '留空，她自己寫';
     if (sheetNoAddr()) rows.splice(3, 1, ['戶籍地址', '留空，她自己寫'], ['通訊地址', '留空，她自己寫']);   // 地址欄位留空（保健課，11/26）
     else if (clean(f['通訊地址']) && nows(f['通訊地址']) !== nows(f['戶籍地址'])) rows.push(['通訊地址', f['通訊地址']]);
     rows.push(['手機', textOf(qById('phone'))], ['Email', textOf(qById('email'))]);
@@ -3781,7 +3819,7 @@ p.cn{margin:6px 0 2px}
     followKey = key;
     if (!f) { box.innerHTML = ''; return false; }
     box.innerHTML = '<label class="flabel" for="f_' + q.id + '_t">' + esc(f.label) + '</label>' +
-      (f.hint ? '<p class="hint">' + esc(f.hint) + '</p>' : '') + fieldHTML(q.id + '_t', f, '');
+      (addrPick(q.id + '_t') ? addrHTML(q.id + '_t') : (f.hint ? '<p class="hint">' + esc(f.hint) + '</p>' : '') + fieldHTML(q.id + '_t', f, ''));
     growAll();
     return true;
   }
@@ -4003,13 +4041,14 @@ p.cn{margin:6px 0 2px}
       var odd = rangeOdd(q), key = state.a[q.id + '_from'] + '|' + state.a[q.id + '_to'];
       if (odd && softOk !== key) { softOk = key; showMsg(odd, 'warn'); return; }
     }
-    if (q.soft) {   // 她不拍身分證時打的字號、生日（10/28）：同上
+    if (q.soft && !blankOn(q)) {   // 她不拍身分證時打的字號、生日（10/28）：同上
       var warn = q.soft(), sk = q.id + '|' + state.a[q.id];
       if (warn && softOk !== sk) { softOk = sk; showMsg(warn, 'warn'); return; }
     }
     if (q.type === 'docs') docsLost = 0;
     if (q.when && q.type === 'text' && typeof state.a[q.id] !== 'string') { state.a[q.id] = ''; save(); }   // 跳過也算答過（answered）
     if (G_TOKEN && q.type === 'multi' && !isArr(state.a[q.id])) { state.a[q.id] = []; save(); }   // 手機一起報名：跳過也記下來，電腦上不再問
+    if (gMore() && q.type === 'text' && typeof state.a[q.id] !== 'string') { state.a[q.id] = ''; save(); }   // 12/25：手機上沒寫的選填題（最拿手的事…）也一樣
     if (kitSet(kitNow()).ask && q.id === 'wantJob' && !isArr(state.a[q.id]) && !lineText(q)) { state.a[q.id] = []; save(); }   // 保健課跳過想做的工作也記下來：選好梯次不再問（wantDue）；LINE 答過的照舊用 LINE 的
     advance();
   }
@@ -4176,11 +4215,25 @@ p.cn{margin:6px 0 2px}
   }
   function onUseId() {
     var q = curQ();
-    if (!q || q.when !== noIdOn) return;
+    if (!q || q.when !== idTypeOn || !noIdOn()) return;
     state.noId = false;
     if (state.noAddr) { delete state.noAddr; state.a.live = NO_ADDR_T; }   // 地址欄位留空（保健課，11/26）：改回「現在住的地址」那題的選項
     ['idNum', 'idBirth', 'idAddr'].forEach(function (k) { delete state.a[k]; });
     go(QS.indexOf(qById('idFront')) + 1);
+  }
+  // 字號、生日留空（ID_BLANK，12/25）：那一題記成 BLANK_T（資料表照寫這幾個字）；「改成打…」清掉、留在這一題
+  function onIdBlank() {
+    var q = curQ();
+    if (ID_BLANK !== true || !q || (q.id !== 'idNum' && q.id !== 'idBirth')) return;
+    state.a[q.id] = BLANK_T;
+    advance();
+  }
+  function onUseBlank() {
+    var q = curQ();
+    if (!blankOn(q)) return;
+    delete state.a[q.id];
+    save();
+    render();
   }
   // 地址欄位留空（保健課，11/26）：身分證欄位留空的人在打戶籍地址那題按；打過的字清掉，「現在住的地址」那題不問。「改成打地址」回這一題
   function onNoAddr() {
@@ -4423,7 +4476,7 @@ p.cn{margin:6px 0 2px}
   var MUST = [['姓名', '姓名（身分證）'], ['身分證字號', '身分證字號（身分證）'], ['出生日期', '出生日期（身分證）'], ['戶籍地址', '戶籍地址'], ['通訊地址', '通訊地址']];
   function missingFix() {   // 地址欄位留空（保健課，11/26）：兩個地址不擋（印空白、她自己寫）
     var na = sheetNoAddr();
-    return MUST.filter(function (m) { return !(na && /地址$/.test(m[0])) && !clean(fixGet(m[0])); });
+    return MUST.filter(function (m) { return !(na && /地址$/.test(m[0])) && !sheetBlank(m[0]) && !clean(fixGet(m[0])); });   // 字號、生日留空的不擋（12/25）
   }
   // 送出前的檢查；有問題回傳 {path, msg}
   function checkFix() {
@@ -4451,6 +4504,7 @@ p.cn{margin:6px 0 2px}
       '未投保工作': { '職稱': clean(ng['職稱']), '機構': clean(ng['機構']), '起': d(ng['起']), '迄': d(ng['迄']) },
       '身分證旗標': flags, '勞保': lb, '核對時最後公司': str(lastCo(J())['機構']) };   // 最後公司換了（改了勞保），雲端會退回來重唸（10/12）
     if (sheetNoAddr()) { o['戶籍地址'] = ''; o['通訊地址'] = ''; o['郵遞區號'] = ''; }   // 地址欄位留空（保健課，11/26）：雲端也不看
+    ['身分證字號', '出生日期'].forEach(function (k) { if (sheetBlank(k)) o[k] = ''; });   // 字號、生日留空（12/25）
     // 10/15 新鍵（契約第 10 節，全部選填）：版本 2＝雲端要看「她看過都對」；最後工作＝現場選的那份（有候選工作才送，沒送＝照推薦）；
     // 舊鍵照送：選勞保上的 → 最後公司職稱＝那份的職稱、未投保工作空白；選新增的 → 未投保工作＝那四格、最後公司職稱空白。
     // 10/22：卡片多「工作內容」（帶這一格＝雲端照卡片、不回頭用資料表）、「公保軍保」（＋新增那份）；職稱、為什麼離開都是卡片上問的
@@ -4603,7 +4657,106 @@ p.cn{margin:6px 0 2px}
   // 其他補充、工作那幾題、勞保、梯次留到電腦前問（載入後只問還沒答的）；這裡寫了、題目已經拿掉的 id 略過
   var G_QS = ['idFront', 'idBack', 'name', 'phone', 'live', 'edu', 'skill', 'pastJobs', 'digital', 'usedAi', 'why', 'aiHelp',
     'wantJob', 'commute', 'hours', 'startWhen', 'channel', 'transport', 'study', 'jobSearch', 'classDay', 'care', 'hardest'];
-  var G_WAIT = { check: 30000, draft: 180000, list: 45000, load: 90000, qr: 45000 };   // 最多等多久（送草稿：雲端排隊最多 2 分鐘）
+  // 手機多填（G_MORE，Tomi 12/25「盡量讓他們完成大部分能完成的內容」）：多問最拿手的事、希望上班地點、其他補充；跳過拍身分證的人接著打
+  // 字號、生日（照 ID_BLANK 可以跳過）、戶籍地址（idTypeOn）。Email 留在電腦（Tomi：年紀大的不知道自己的 Email，現場幫她看、幫她打）
+  if (G_MORE === true) G_QS = G_QS.concat(['idNum', 'idBirth', 'idAddr', 'best', 'place', 'note']);
+  // 手機上給學員自己看的提示（題目原本的提示是寫給現場人員的）
+  var G_HINT = { idNum: '照身分證正面打\n英文字母 1 個＋數字 9 個', idBirth: '照身分證正面，寫民國年/月/日', idAddr: '照身分證背面的地址',
+    best: '沒有可以不填\n例如：記得熟客愛吃什麼', place: '' };   // place：上面有常見的答案可以點，不另外寫提示
+  function gHint(q) { return gMore() && G_HINT.hasOwnProperty(q.id) ? G_HINT[q.id] : null; }   // null＝照題目原本的；''＝不放
+  var G_PLACES = ['住家附近', '同一個縣市都可以'];   // 希望上班地點：常見的答案用點的（點了就寫進下面那一格，資料表照舊是一行字）
+  // 手機上的地址（G_MORE）：縣市、鄉鎮市區用選的，後面自己打；三格接起來存回原本那一格（state.a.idAddr、state.a.live_t），資料表、雲端照舊收一行字。
+  // 清單＝雲端 判讀.郵遞區號表 的 22 縣市、368 鄉鎮市區（照郵遞區號順序，縣市用身分證上的「臺」）：雲端查郵遞區號、認分署都認得
+  var G_AREAS = [
+    ['臺北市', '中正區 大同區 中山區 松山區 大安區 萬華區 信義區 士林區 北投區 內湖區 南港區 文山區'],
+    ['基隆市', '仁愛區 信義區 中正區 中山區 安樂區 暖暖區 七堵區'],
+    ['新北市', '萬里區 金山區 板橋區 汐止區 深坑區 石碇區 瑞芳區 平溪區 雙溪區 貢寮區 新店區 坪林區 烏來區 永和區 中和區 土城區 三峽區 樹林區 鶯歌區 三重區 新莊區 泰山區 林口區 蘆洲區 五股區 八里區 淡水區 三芝區 石門區'],
+    ['連江縣', '南竿鄉 北竿鄉 莒光鄉 東引鄉'],
+    ['宜蘭縣', '宜蘭市 頭城鎮 礁溪鄉 壯圍鄉 員山鄉 羅東鎮 三星鄉 大同鄉 五結鄉 冬山鄉 蘇澳鎮 南澳鄉'],
+    ['新竹市', '東區 北區 香山區'],
+    ['新竹縣', '竹北市 湖口鄉 新豐鄉 新埔鎮 關西鎮 芎林鄉 寶山鄉 竹東鎮 五峰鄉 橫山鄉 尖石鄉 北埔鄉 峨眉鄉'],
+    ['桃園市', '中壢區 平鎮區 龍潭區 楊梅區 新屋區 觀音區 桃園區 龜山區 八德區 大溪區 復興區 大園區 蘆竹區'],
+    ['苗栗縣', '竹南鎮 頭份市 三灣鄉 南庄鄉 獅潭鄉 後龍鎮 通霄鎮 苑裡鎮 苗栗市 造橋鄉 頭屋鄉 公館鄉 大湖鄉 泰安鄉 銅鑼鄉 三義鄉 西湖鄉 卓蘭鎮'],
+    ['臺中市', '中區 東區 南區 西區 北區 北屯區 西屯區 南屯區 太平區 大里區 霧峰區 烏日區 豐原區 后里區 石岡區 東勢區 和平區 新社區 潭子區 大雅區 神岡區 大肚區 沙鹿區 龍井區 梧棲區 清水區 大甲區 外埔區 大安區'],
+    ['彰化縣', '彰化市 芬園鄉 花壇鄉 秀水鄉 鹿港鎮 福興鄉 線西鄉 和美鎮 伸港鄉 員林市 社頭鄉 永靖鄉 埔心鄉 溪湖鎮 大村鄉 埔鹽鄉 田中鎮 北斗鎮 田尾鄉 埤頭鄉 溪州鄉 竹塘鄉 二林鎮 大城鄉 芳苑鄉 二水鄉'],
+    ['南投縣', '南投市 中寮鄉 草屯鎮 國姓鄉 埔里鎮 仁愛鄉 名間鄉 集集鎮 水里鄉 魚池鄉 信義鄉 竹山鎮 鹿谷鄉'],
+    ['嘉義市', '東區 西區'],
+    ['嘉義縣', '番路鄉 梅山鄉 竹崎鄉 阿里山鄉 中埔鄉 大埔鄉 水上鄉 鹿草鄉 太保市 朴子市 東石鄉 六腳鄉 新港鄉 民雄鄉 大林鎮 溪口鄉 義竹鄉 布袋鎮'],
+    ['雲林縣', '斗南鎮 大埤鄉 虎尾鎮 土庫鎮 褒忠鄉 東勢鄉 臺西鄉 崙背鄉 麥寮鄉 斗六市 林內鄉 古坑鄉 莿桐鄉 西螺鎮 二崙鄉 北港鎮 水林鄉 口湖鄉 四湖鄉 元長鄉'],
+    ['臺南市', '中西區 東區 南區 北區 安平區 安南區 永康區 歸仁區 新化區 左鎮區 玉井區 楠西區 南化區 仁德區 關廟區 龍崎區 官田區 麻豆區 佳里區 西港區 七股區 將軍區 學甲區 北門區 新營區 後壁區 白河區 東山區 六甲區 下營區 柳營區 鹽水區 善化區 大內區 山上區 新市區 安定區'],
+    ['高雄市', '新興區 前金區 苓雅區 鹽埕區 鼓山區 旗津區 前鎮區 三民區 楠梓區 小港區 左營區 仁武區 大社區 岡山區 路竹區 阿蓮區 田寮區 燕巢區 橋頭區 梓官區 彌陀區 永安區 湖內區 鳳山區 大寮區 林園區 鳥松區 大樹區 旗山區 美濃區 六龜區 內門區 杉林區 甲仙區 桃源區 那瑪夏區 茂林區 茄萣區'],
+    ['澎湖縣', '馬公市 西嶼鄉 望安鄉 七美鄉 白沙鄉 湖西鄉'],
+    ['金門縣', '金沙鎮 金湖鎮 金寧鄉 金城鎮 烈嶼鄉 烏坵鄉'],
+    ['屏東縣', '屏東市 三地門鄉 霧臺鄉 瑪家鄉 九如鄉 里港鄉 高樹鄉 鹽埔鄉 長治鄉 麟洛鄉 竹田鄉 內埔鄉 萬丹鄉 潮州鎮 泰武鄉 來義鄉 萬巒鄉 崁頂鄉 新埤鄉 南州鄉 林邊鄉 東港鎮 琉球鄉 佳冬鄉 新園鄉 枋寮鄉 枋山鄉 春日鄉 獅子鄉 車城鄉 牡丹鄉 恆春鎮 滿州鄉'],
+    ['臺東縣', '臺東市 綠島鄉 蘭嶼鄉 延平鄉 卑南鄉 鹿野鄉 關山鎮 海端鄉 池上鄉 東河鄉 成功鎮 長濱鄉 太麻里鄉 金峰鄉 大武鄉 達仁鄉'],
+    ['花蓮縣', '花蓮市 新城鄉 秀林鄉 吉安鄉 壽豐鄉 鳳林鎮 光復鄉 豐濱鄉 瑞穗鄉 萬榮鄉 玉里鎮 卓溪鄉 富里鄉']
+  ];
+  function addrPick(name) { return gMore() && (name === 'idAddr' || name === 'live_t'); }
+  function addrDists(c) { for (var i = 0; i < G_AREAS.length; i++) if (G_AREAS[i][0] === c) return G_AREAS[i][1].split(' '); return []; }
+  // 一行地址 → 縣市、鄉鎮市區、後面（開頭認得才拆；同縣市名字開頭重疊的取最長）
+  function addrParts(v) {
+    v = str(v);
+    var c = '', d = '';
+    G_AREAS.forEach(function (a) { if (!c && v.indexOf(a[0]) === 0) c = a[0]; });
+    if (c) addrDists(c).forEach(function (x) { if (v.slice(c.length).indexOf(x) === 0 && x.length > d.length) d = x; });
+    return { c: c, d: d, r: v.slice(c.length + d.length) };
+  }
+  function addrOpts(first, list, sel) {
+    return '<option value="">' + first + '</option>' + list.map(function (x) { return '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
+  }
+  function addrHTML(name) {
+    var p = addrParts(state.a[name]), id = 'f_' + name, at = ' data-addr="' + name + '"';
+    return '<div class="addr"><label class="flabel" for="' + id + '_c">縣市</label>' +
+      '<select id="' + id + '_c" class="field"' + at + ' data-part="c">' + addrOpts('請選縣市', G_AREAS.map(function (a) { return a[0]; }), p.c) + '</select>' +
+      '<label class="flabel" for="' + id + '_d">鄉鎮市區</label>' +
+      '<select id="' + id + '_d" class="field"' + at + ' data-part="d">' + addrOpts(p.c ? '請選鄉鎮市區' : '先選縣市', addrDists(p.c), p.d) + '</select>' +
+      '<label class="flabel" for="' + id + '_r">里、路名、門牌</label>' +
+      '<textarea id="' + id + '_r" class="field"' + at + ' data-part="r" rows="2" autocomplete="off" placeholder="例：中山路 123 號 4 樓">' + esc(p.r) + '</textarea></div>';
+  }
+  // 選了、打了：三格接起來存回去；換了縣市，鄉鎮市區重選
+  function addrSet(name, el) {
+    var id = 'f_' + name, c = document.getElementById(id + '_c'), d = document.getElementById(id + '_d'), r = document.getElementById(id + '_r');
+    if (!c || !d || !r) return;
+    if (el === c) d.innerHTML = addrOpts(c.value ? '請選鄉鎮市區' : '先選縣市', addrDists(c.value), '');
+    state.a[name] = c.value + d.value + addrTail(c.value, d.value, r.value);
+    save();
+    hideMsg();
+  }
+  // 習慣整串打的人會在第三格再打一次縣市、鄉鎮市區：開頭跟上面選的一樣就拿掉（審查 12/26；不拿掉會印成「臺中市西屯區台中市西屯區…」）
+  function addrTail(c, d, r) {
+    var t = str(r).replace(/^\s+/, ''), tw = function (s) { return s.replace(/臺/g, '台'); };
+    if (c && tw(t).indexOf(tw(c)) === 0) t = t.slice(c.length);
+    if (d && tw(t).indexOf(tw(d)) === 0) t = t.slice(d.length);
+    return t;
+  }
+  function addrErr(name) {
+    var p = addrParts(state.a[name]);
+    return !p.c ? '請選縣市。' : !p.d ? '請選鄉鎮市區。' : !clean(p.r) ? '請寫里、路名、門牌。' : '';
+  }
+  function gPlaceHTML() {
+    var now = clean(state.a.place);
+    return '<div class="opts single" role="radiogroup" aria-labelledby="qt">' + G_PLACES.map(function (t) {
+      return '<button type="button" class="opt" data-act="gPlace" data-v="' + esc(t) + '" role="radio" aria-checked="' + (now === t ? 'true' : 'false') + '">' +
+        '<span class="mark">' + CHECK + '</span><span class="t">' + esc(t) + '</span></button>';
+    }).join('') + '</div><label class="flabel" for="f_place">或自己寫<span class="note">（例如：岡山區）</span></label>';
+  }
+  function onGPlace(el) {
+    var q = curQ();
+    if (!gMore() || !q || q.id !== 'place') return;
+    state.a.place = str(el.getAttribute('data-v'));
+    save();
+    var f = document.getElementById('f_place');
+    if (f) f.value = state.a.place;   // 不整頁重畫：點了馬上按「下一題」才不會被當成連點
+    gPlacePaint();
+    hideMsg();
+    var b = document.getElementById('next');
+    if (b) b.textContent = nextLabel(q);
+  }
+  function gPlacePaint() {
+    var now = clean(state.a.place);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="gPlace"]'), function (b) { b.setAttribute('aria-checked', b.getAttribute('data-v') === now ? 'true' : 'false'); });
+  }
+  var G_WAIT = { check: 30000, draft: 180000, list: 45000, load: 90000, qr: 45000, claim: 15000 };   // 最多等多久（送草稿：雲端排隊最多 2 分鐘）
   var G_RETRY_MS = [2000, 4000, 6000, 10000, 15000, 20000, 30000, 30000];   // 送草稿沒成功、可以重試的：等這麼久自動再送（約 2 分鐘內 8 次）
   var G_EVERY = 20000;     // 店裡電腦：開場頁、QR 畫面的名單每 20 秒更新
   var G_GUARD = 1500;      // 名單剛變（多了一位、有人做好了）這段時間內點名字不算，免得載到別人的
@@ -4617,10 +4770,46 @@ p.cn{margin:6px 0 2px}
   var gList = null, gListKey = '', gListErr = '', gLoadErr = '', gListAt = 0, gListBusy = false, gListOff = false;
   var gChanged = 0, gLoading = 0;              // 店裡電腦：名單、名單剛變的時間、正在載入哪一筆
   var gq = { batches: null, err: null, qr: null, qrErr: null, busy: false };   // 店裡電腦：QR 畫面
+  // 名單佔位（G_CLAIM，Tomi 12/25「三個人同時在操作…必須避免這種衝突」，KNOWN 358）：幾台店裡電腦同時用同一個通關碼。點她之前先跟雲端佔位
+  // （/api/group/claim），別台的名單上她那一格寫「別台電腦正在處理」、不能點；正在幫她的這一台每分鐘續佔一次，換成別人、按「下一位學員」
+  // 就放掉（/api/group/release）；沒放掉的（網頁關掉了）雲端 5 分鐘後自己放開。佔位只是提醒：雲端沒有這兩條路（舊版）、斷線、逾時都照舊
+  // 直接載入，不因為佔不到就卡住。MACHINE_KEY＝這台電腦（這個瀏覽器）的隨機代號，只有開了的那一家讀寫
+  var MACHINE_KEY = nsKey('gov_subsidy.women_ai_form.machine');
+  var G_BEAT = 60000, gBeatAt = 0, gBareKey = '', gWarned = 0;
+  function gMachine() {
+    var m = '', cs = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    try { m = str(window.localStorage.getItem(MACHINE_KEY)); } catch (e) { m = ''; }
+    if (/^[A-Za-z0-9_-]{16,64}$/.test(m)) return m;
+    if (!gMachine.made) { gMachine.made = ''; for (var i = 0; i < 24; i++) gMachine.made += cs.charAt(Math.floor(Math.random() * cs.length)); }
+    try { window.localStorage.setItem(MACHINE_KEY, gMachine.made); } catch (e) { /* 存不了：這次開著用同一個 */ }
+    return gMachine.made;
+  }
+  function gClaimBody(no) { return JSON.stringify({ '編號': no, '機器': gMachine() }); }
+  // 這台電腦正在幫的那一位（手機填好載進來的）的編號；沒有＝0
+  function gHeld() { return G_CLAIM === true && state.fill && !state.lineId && state.fillRid ? state.fillRid : 0; }
+  function gRelease(no) { if (G_CLAIM === true && API && no) api('POST', '/api/group/release', gClaimBody(no), G_WAIT.claim, function () { /* 放不掉：雲端 5 分鐘後自己放開 */ }); }
+  // 這台電腦要換成別人、清掉了：原本佔的放掉（next＝接下來要載入的那一位，同一位就不放）
+  function gLetGo(next) { var no = gHeld(); if (no && no !== next) gRelease(no); }
+  // 回來接著幫她（按「繼續幫」、在名單上又點她）：馬上再佔一次
+  function gReclaim() { gBeatAt = 0; gBeat(); }
+  // 續佔：正在幫她的時候每分鐘一次（定時器 30 秒看一次；網頁被藏到後面瀏覽器會放慢，所以雲端留 5 分鐘）
+  function gBeat() {
+    var no = gHeld();
+    // 回到名單（按了「換人」、還沒點別人）不佔：別台可以接手；這台 30 分鐘沒人動也不再續（同名單不再更新的條件），免得人走了一直佔著（審查 12/26）
+    if (!no || !API || codeMissing() || state.pos < 1 || Date.now() - stActive > ST_IDLE || Date.now() - gBeatAt < G_BEAT - 5000) return;
+    gBeatAt = Date.now();
+    api('POST', '/api/group/claim', gClaimBody(no), G_WAIT.claim, function (r) {
+      // 這台放掉過（換人、太久沒續）而別台已經接手：提醒一次，免得兩台都幫她做。其他的續不到不提醒（她的資料已經在這台電腦）
+      if (!r.ok && r.code === 'claimed' && gHeld() === no && gWarned !== no && view === 'screen' && state.pos >= 1) {
+        gWarned = no;
+        showMsg('別台電腦已經接著處理 ' + fillWho() + ' 了。\n請' + (state.pos <= SUBMIT ? '按上面的「換人」，' : '') + '回名單點別位。', 'warn');
+      }
+    });
+  }
 
   // 選了要接著打字的補充欄：手機一起報名時，必填的（地址「不一樣」要寫的地址）留到電腦前打——手機上不出現、不擋；
   // 電腦載入後那一題算還沒答完，會再問（gapOf）
-  function fOf(o) { return o && o.f && !(G_TOKEN && o.f.req) ? o.f : null; }
+  function fOf(o) { return o && o.f && !(G_TOKEN && o.f.req && G_MORE !== true) ? o.f : null; }   // 12/25 G_MORE：地址也在手機上填
 
   // 這一題還沒答（手機填好的載進電腦後，電腦上只問這些）；多選在手機上按「跳過這題」的記成 []，算答過
   function gapOf(q) {
@@ -4702,7 +4891,10 @@ p.cn{margin:6px 0 2px}
     var a = {};
     QS.forEach(function (q) {
       if (!shown(q)) return;
-      [q.id, q.id + '_t', q.id + '_from', q.id + '_to'].forEach(function (k) { if (state.a[k] !== undefined) a[k] = state.a[k]; });
+      [q.id, q.id + '_t', q.id + '_from', q.id + '_to'].forEach(function (k) {
+        if (G_MORE === true && k === 'live_t' && !activeFollow(q)) return;   // 選回「一樣」：先前打的地址不送（12/26）
+        if (state.a[k] !== undefined) a[k] = state.a[k];
+      });
     });
     return a;
   }
@@ -4800,6 +4992,8 @@ p.cn{margin:6px 0 2px}
     var no = Number(p['號碼']) || 0, nm = str(p['姓名']) || '（沒有姓名）', rid = Number(p['編號']) || 0;
     var sub = (p['今天'] ? '' : str(p['日期']).slice(4) + ' ') + str(p['時間']) + ' 送出' + (p['今天'] ? '' : '｜' + str(p['梯次']));
     if (p['做好了']) return '<li class="gdn"><span class="gnum">' + seq2(no) + '</span><span>' + esc(nm) + '　✓ 已經在電腦送出了</span></li>';
+    if (G_CLAIM === true && p['處理中'])   // 別台電腦點了她（12/25）：不能點（這台放掉之後被別台接手的也是）
+      return '<li class="gdn"><span class="gnum">' + seq2(no) + '</span><span>' + esc(nm) + '　別台電腦正在處理</span></li>';
     if (gLoading === rid) return '<li><div class="box warn" role="status"><p>正在拿第 ' + no + ' 號 ' + esc(nm) + ' 的資料，請稍等…</p></div></li>';
     return '<li><button type="button" class="opt" data-act="gLoad" data-no="' + rid + '" aria-label="第 ' + no + ' 號 ' + esc(nm) + '">' +
       '<span class="gnum">' + seq2(no) + '</span><span class="t">' + esc(nm) + '<span class="sub2">' + esc(sub) + '</span></span></button></li>';
@@ -4809,13 +5003,14 @@ p.cn{margin:6px 0 2px}
     if (!API || TOUCH || G_TOKEN || partnerOn || gListBusy || (gListOff && !force) || codeMissing()) return;
     if (!force && Date.now() - gListAt < G_EVERY / 2) return;
     gListBusy = true;
-    api('GET', '/api/group/list', null, G_WAIT.list, function (r) {
+    api('GET', '/api/group/list' + (G_CLAIM === true ? '?' + encodeURIComponent('機器') + '=' + gMachine() : ''), null, G_WAIT.list, function (r) {
       gListBusy = false;
       gListAt = Date.now();
       var before = gListErr;
       if (r.ok) {
         var key = JSON.stringify(arr(r.data['人們']));
-        if (key !== gListKey) { gList = obj(r.data); gListKey = key; gChanged = Date.now(); }
+        var bare = G_CLAIM !== true ? key : JSON.stringify(arr(r.data['人們']).map(function (p) { var c = {}; Object.keys(obj(p)).forEach(function (k) { if (k !== '處理中') c[k] = p[k]; }); return c; }));
+        if (key !== gListKey) { gList = obj(r.data); gListKey = key; if (bare !== gBareKey) gChanged = Date.now(); gBareKey = bare; }
         else if (!before && !force) return;
         gListErr = ''; gListOff = false;
       } else if (r.code === 'store_code') { gListErr = 'code'; gListOff = true; }   // 通關碼不對：不一直問（打錯 30 次整家店會被擋 15 分鐘）
@@ -4840,7 +5035,7 @@ p.cn{margin:6px 0 2px}
   // 這台電腦上還有人做到一半（從第 1 題按「上一題」退回開場頁也看得到名單）→ 先問，確定了（sure）才清掉
   function gLoad(no, sure) {
     if (!no || gLoading) return;
-    if (state.fill && state.fillRid === no) { gLoadErr = ''; go(nextGap(1)); return; }   // 點的是正在幫的那一位：接著做
+    if (state.fill && state.fillRid === no) { gLoadErr = ''; go(nextGap(1)); gReclaim(); return; }   // 點的是正在幫的那一位：接著做
     if (Date.now() - gChanged < G_GUARD) { gLoadErr = '<div class="box warn"><p>名單剛剛更新了，請再看一次名字，再點一次。</p></div>'; setHTML('glist', gListHTML()); return; }
     if (!sure && (Object.keys(state.a).length || Object.keys(files).length || state.docs.length || state.noLabor || state.rid)) {
       var p = obj(arr(gList && gList['人們']).filter(function (x) { return Number(obj(x)['編號']) === no; })[0]);
@@ -4860,10 +5055,29 @@ p.cn{margin:6px 0 2px}
     gLoading = no;
     gLoadErr = '';
     setHTML('glist', gListHTML());
+    if (G_CLAIM !== true) { gFetch(no); return; }
+    api('POST', '/api/group/claim', gClaimBody(no), G_WAIT.claim, function (r) {
+      if (!r.ok && r.code === 'claimed') {   // 別台剛好先點了她：名單上先標起來，請她點別位
+        gLoading = 0;
+        if (view !== 'screen' || state.pos !== 0) return;
+        arr(gList && gList['人們']).forEach(function (p) { if (Number(obj(p)['編號']) === no) p['處理中'] = true; });
+        gListKey = '';
+        gLoadErr = '<div class="box warn"><p>別台電腦正在處理這一位，<span class="nw">請點別位。</span></p></div>';
+        setHTML('glist', gListHTML());
+        scrollToEl(document.getElementById('glerr'));
+        return;
+      }
+      if (codeRejected(r)) { gLoading = 0; return; }
+      gFetch(no, r.ok);   // 佔到了；雲端沒有這條路（舊版）、斷線、逾時也照舊載入（佔位只是提醒，不擋）
+    });
+  }
+  // 拿她手機上填的（held＝剛剛佔到了：拿不到就放掉，別讓她在別台的名單上卡 5 分鐘）
+  function gFetch(no, held) {
     api('GET', '/api/group/load?' + encodeURIComponent('編號') + '=' + no, null, G_WAIT.load, function (r) {
       gLoading = 0;
-      if (view !== 'screen' || state.pos !== 0) return;
-      if (r.ok) { gTake(r.data, no); return; }
+      if (view !== 'screen' || state.pos !== 0) { if (held) gRelease(no); return; }
+      if (r.ok) { if (held) gBeatAt = Date.now(); gTake(r.data, no); return; }
+      if (held) gRelease(no);
       if (codeRejected(r)) return;
       gLoadErr = gErrBox(gWhy(r, '拿她的資料'), RETRY[r.code] ? 'gLoad' : '', ' data-no="' + no + '"');
       setHTML('glist', gListHTML());
@@ -4872,6 +5086,7 @@ p.cn{margin:6px 0 2px}
   }
   function gTake(d, rid) {
     var a = sanitize({ a: obj(d['答案']) }).a, b = obj(d['梯次']), no = Number(d['號碼']) || 0;   // 只收認得的題目、選項（同重新打開時的檢查）
+    gLetGo(rid);   // 名單佔位（12/25）：原本在幫的那一位放掉
     Object.keys(files).forEach(dropFile);
     wipe();
     state = fresh();
@@ -4883,14 +5098,18 @@ p.cn{margin:6px 0 2px}
     });
     if (b['狀態'] === '開放報名') state.batch = snap(b);   // 那一梯還能報：不用再選
     state.fill = true;
-    if (ID_LATER === true && d['跳過身分證'] === true) state.idLater = true;   // 手機上先跳過身分證（12/25）：這裡補拍，或按「身分證欄位留空」
+    // 手機上先跳過身分證（12/25）：這裡補拍，或按「身分證欄位留空」。G_MORE：她在手機上已經打了戶籍地址（字號、生日打了或按了跳過）＝身分證欄位留空，
+    // 電腦不再補問（Tomi 12/25「沒有完成的我們不用幫他完成」）；舊版手機網頁送的（沒有戶籍地址）照原本的在這裡補
+    // 留空的也記著 idLater：電腦上按了「改成拍身分證」之後，拍照那題還有「身分證欄位留空」可以按回來（noIdFill；審查 12/26）
+    if (ID_LATER === true && d['跳過身分證'] === true) state.idLater = true;
+    if (G_MORE === true && d['跳過身分證'] === true && clean(a.idAddr)) state.noId = true;
     state.fillQs = QS.filter(gapOf).map(function (q) { return q.id; });   // 電腦上只補這幾題；上一題也只在這幾題之間（主辦 10/23）
     state.fillNo = no; state.fillName = str(d['姓名']); state.fillRid = rid || 0;
     view = 'screen'; confirmChecked = false; working = ''; docsLost = 0; pdfLost = false;
     batches = null; batchErr = null; batchGone = ''; lateOpen = null;
     resetReview();
     go(nextGap(1));
-    showMsg('已經拿到' + (no ? '第 ' + no + ' 號 ' : '') + str(d['姓名']) + ' 在手機上填的答案' + (state.idLater ? '。\n身分證還沒拍，先補身分證。' : '和身分證照片。\n接著補還沒答的題目。'), 'ok');
+    showMsg('已經拿到' + (no ? '第 ' + no + ' 號 ' : '') + str(d['姓名']) + ' 在手機上填的答案' + (state.noId ? '。\n她選了身分證欄位留空（之後自己貼影本）。\n接著補還沒答的題目。' : state.idLater ? '。\n身分證還沒拍，先補身分證。' : '和身分證照片。\n接著補還沒答的題目。'), 'ok');
   }
 
   // ---- 店裡電腦：開場頁「台中 LINE 報名、還沒做的」（11/14，規格 15-4）----
@@ -5015,6 +5234,7 @@ p.cn{margin:6px 0 2px}
   function lTake(d) {
     var lines = {}, out = {};
     str(d['資料表']).split('\n').forEach(function (line) { var i = line.indexOf('：'); if (i > 0) lines[line.slice(0, i)] = line.slice(i + 1).trim(); });
+    gLetGo(0);   // 名單佔位（12/25）
     Object.keys(files).forEach(dropFile);
     wipe();
     state = fresh();
@@ -5249,6 +5469,7 @@ p.cn{margin:6px 0 2px}
     var n = Math.max(0, Math.min(MAX_DOCS, Number(d['勞保份數']) || 0)), nm = str(d['姓名']);
     var keep = pFromBatch && pCf() && state.batch ? state.batch : null;   // 選好梯次才看名單的（12/22）：梯次就是剛才選的那一梯
     pFromBatch = false;
+    gLetGo(0);   // 名單佔位（12/25）
     Object.keys(files).forEach(dropFile);
     wipe();
     state = fresh(); pResetResume(); pSavedFiles = false;
@@ -5375,8 +5596,8 @@ p.cn{margin:6px 0 2px}
     else if (act === 'gLoad') gLoad(Number(el.getAttribute('data-no')));
     else if (act === 'gLoadYes') gLoad(Number(el.getAttribute('data-no')), true);
     else if (act === 'gLoadNo') { gLoadErr = ''; setHTML('glist', gListHTML()); }
-    else if (act === 'gSwitch') { hideMsg(); go(0); }   // 換人：回名單，正在幫的那位先放著（10/23）
-    else if (act === 'gBackTo') { gLoadErr = ''; go(nextGap(1)); }   // 繼續幫她：回到還沒補的那一題
+    else if (act === 'gSwitch') { hideMsg(); gRelease(gHeld()); go(0); }   // 換人：回名單，正在幫的那位先放著（10/23）；佔位先放掉、別台可以接手（12/26）
+    else if (act === 'gBackTo') { gLoadErr = ''; go(nextGap(1)); gReclaim(); }   // 繼續幫她：回到還沒補的那一題
     else if (act === 'gReload') { gLoadErr = ''; gListLoad(true); }
     else if (act === 'gLine') lLoad(el.getAttribute('data-id'));
     else if (act === 'gLineYes') lLoad(el.getAttribute('data-id'), true);
@@ -5417,6 +5638,7 @@ p.cn{margin:6px 0 2px}
   }
   // 店裡電腦：開場頁、QR 畫面開著的時候，名單每 20 秒更新（切到別的分頁、30 分鐘沒人動滑鼠鍵盤就先停，同列印站；一動就照常）
   if (!TOUCH && !G_TOKEN && API) setInterval(function () { if (!document.hidden && Date.now() - stActive < ST_IDLE) gAfterRender(); }, G_EVERY);
+  if (G_CLAIM === true && !TOUCH && !G_TOKEN && API) { setInterval(gBeat, G_BEAT / 2); setTimeout(gBeat, 3000); }   // 名單佔位（12/25）：正在幫她的時候續佔（網頁重新打開也先續一次）
 
   // ---------- 結束、下一位學員、回確認頁（都要再按一次確定） ----------
   function ask(kind) {
@@ -5456,6 +5678,7 @@ p.cn{margin:6px 0 2px}
   }
   function doRestart(msg) {
     pSavedFiles = false;
+    gLetGo(0);   // 名單佔位（12/25）：「下一位學員」「重新填寫」＝這一位放掉
     wipe();
     Object.keys(files).forEach(dropFile);
     state = fresh(); pResetResume();
@@ -5476,6 +5699,7 @@ p.cn{margin:6px 0 2px}
     return null;
   }
   var GUARDED = { start: 1, resume: 1, opt: 1, next: 1, back: 1, send: 1, edit: 1, batch: 1, gen: 1, codeOk: 1, endAsk: 1, nextAsk: 1, reeditAsk: 1,
+    idBlank: 1, useBlank: 1, gPlace: 1,   // 12/26 審查：字號、生日兩題的「跳過」位置幾乎一樣，連點兩下不能把下一題也跳掉
     station: 1, stPrint: 1, retry: 1, noLabor: 1, noId: 1, useId: 1, idLater: 1, noAddr: 1, useAddr: 1, redo: 1, dl: 1 };
 
   app.addEventListener('click', function (e) {
@@ -5497,6 +5721,9 @@ p.cn{margin:6px 0 2px}
       case 'noId': onNoId(); break;
       case 'useId': onUseId(); break;
       case 'idLater': onIdLater(); break;
+      case 'idBlank': onIdBlank(); break;
+      case 'useBlank': onUseBlank(); break;
+      case 'gPlace': onGPlace(el); break;
       case 'noAddr': onNoAddr(); break;
       case 'useAddr': onUseAddr(); break;
       case 'batch': onBatch(Number(el.getAttribute('data-i'))); break;
@@ -5577,12 +5804,15 @@ p.cn{margin:6px 0 2px}
       judgeSoon();
       return;
     }
+    var an = t && t.getAttribute && t.getAttribute('data-addr');
+    if (an) { addrSet(an, t); return; }   // 手機上的地址（G_MORE，12/25）
     var f = t && t.getAttribute && t.getAttribute('data-field');
     if (!f) return;
     state.a[f] = t.value;
     save();
     hideMsg();
     autoGrow(t);
+    if (f === 'place' && gMore()) gPlacePaint();   // 自己改了字：上面點的那一顆跟著變
     var q = curQ();
     var b = document.getElementById('next');
     if (q && b) b.textContent = nextLabel(q);
@@ -5599,6 +5829,7 @@ p.cn{margin:6px 0 2px}
       }
       return;
     }
+    if (t && t.getAttribute && t.getAttribute('data-addr')) { addrSet(t.getAttribute('data-addr'), t); return; }   // 手機上的地址（G_MORE，12/25）
     var q = t && t.getAttribute && qById(t.getAttribute('data-file') || '');
     if (!q || !t.files || !t.files[0]) return;
     var list = Array.prototype.slice.call(t.files);
