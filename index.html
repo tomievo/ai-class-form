@@ -941,6 +941,7 @@ p.cn{margin:6px 0 2px}
   function shortOf(q) { return q.short || q.out || q.fileKind; }
   // 答過沒有（從確認頁改職稱、多出來的條件題還沒答 → 先接著問）；文字題按過「跳過這題」也算答過
   function answered(q) {
+    if (selfOn(q)) return true;   // 跳過，印出來自己手寫（12/27）
     if (q.type === 'range') return !!(clean(state.a[q.id + '_from']) || clean(state.a[q.id + '_to']));
     if (q.type === 'photo') return !!files[q.id];   // 她不拍身分證又改回來拍（10/28）：從確認頁回去補拍，兩面都要拍到
     return q.type === 'text' ? typeof state.a[q.id] === 'string' : !!state.a[q.id];
@@ -959,6 +960,14 @@ p.cn{margin:6px 0 2px}
   function blankOn(q) { return ID_BLANK === true && !!q && (q.id === 'idNum' || q.id === 'idBirth') && state.a[q.id] === BLANK_T; }
   // 讀取時送的資料表那一格是不是留空（核對頁、產生看這個：雲端也是看資料表）。k＝身分證字號、出生日期
   function sheetBlank(k) { return ID_BLANK === true && str(state.sheet || buildText()).split('\n').indexOf(k + '：' + BLANK_T) >= 0; }
+  // 指定梯次的手機、學歷、專長可以「跳過，印出來自己手寫」（12/27；合作單位要求只開花蓮兩班，Tomi 親口「照他們的要求處理」）：雲端 /api/batches
+  // 那一梯多一鍵「自己填」（可以跳過的那幾題在資料表上的名稱）。跳過＝那一題的答案清空、state.skip 記這一題（按了才有這一鍵）；資料表照舊寫
+  // 「（未填）」、送出的手機是空的，申請表那一格印空白。之後又填了答案＝不算跳過。沒有這一鍵的梯次：畫面、存的、送的都跟以前一樣
+  var SELF_IDS = ['phone', 'edu', 'skill'];
+  function selfOk(q) { return !!q && !G_TOKEN && SELF_IDS.indexOf(q.id) >= 0 && arr(obj(state && state.batch)['自己填']).indexOf(q.out) >= 0; }
+  function selfHas(q) { return q.type === 'text' ? !!clean(state.a[q.id]) : q.type === 'single' ? !!state.a[q.id] : selOf(q).length > 0; }
+  function selfOn(q) { return selfOk(q) && obj(state.skip)[q.id] === true && !selfHas(q); }
+  function selfBoxHTML(q) { return '<div class="box ok" role="status" id="selfbox"><p>' + esc(q.out) + '留空，<span class="nw">印出來自己手寫</span></p></div>'; }
   // 學員手機先跳過身分證（12/25）：正面那一題留著（按「上一題」回得去、改拍就拍），反面不問；兩面都不送，雲端照這一鍵收
   function idLaterOn() { return ID_LATER === true && !!G_TOKEN && state.idLater === true; }
   // 店裡電腦：手機填好載進來的，照片在手機上拍好了就不給「身分證欄位留空」；台中 LINE 報名帶進來的、手機上先跳過的（12/25）給
@@ -1035,6 +1044,7 @@ p.cn{margin:6px 0 2px}
     s.noId = d.noId === true && (noIdOk() || preOk(d.pre));   // 她不想拍身分證（10/28）：只有店裡電腦、寫手代碼、店裡碼的手機平板（11/19；loadWriter 在 load 前跑）
     if (ID_LATER === true && d.idLater === true && (G_TOKEN || d.fill === true)) s.idLater = true;   // 手機上先跳過身分證（12/25；按了才有這一鍵）
     if (d.noAddr === true && s.noId && hl) s.noAddr = true;   // 地址欄位留空（保健課，11/26；按了才有這一鍵，其他人存的跟以前一樣）
+    if (d.skip && typeof d.skip === 'object') SELF_IDS.forEach(function (id) { if (d.skip[id] === true) (s.skip = s.skip || {})[id] = true; });   // 跳過，印出來自己手寫（12/27；按了才有這一鍵）
     if (d.batch && typeof d.batch === 'object' && typeof d.batch['梯次'] === 'string') s.batch = d.batch;
     if (BATCH_REGIONS === true && (d.rg === 'all' || REGION_ORDER.indexOf(d.rg) >= 0)) s.rg = d.rg;   // 選梯次寫手按的區（KNOWN 199；沒按＝沒有這一鍵）
     var p = Number(d.pos), b = Number(d.back);
@@ -1268,6 +1278,7 @@ p.cn{margin:6px 0 2px}
     if (q.type === 'batch') return state.batch ? batchLines(state.batch) : '（還沒選）';
     if (q.type === 'range') { var r = rangeOf(q); return esc('從 ' + (r[0] || EMPTY) + ' 到 ' + (r[1] || EMPTY)); }
     if (q.id === 'idAddr' && noAddrOn()) return esc('地址欄位留空（印出來她自己寫）');   // 保健課（11/26）
+    if (selfOn(q)) return esc('留空（印出來她自己寫）');   // 12/27
     if (q.type === 'text') return esc(textOf(q) || EMPTY);
     if (q.type === 'single') {
       var o = optByT(q, state.a[q.id]);
@@ -1297,6 +1308,7 @@ p.cn{margin:6px 0 2px}
 
   // 回傳錯誤訊息；沒問題回傳空字串
   function check(q) {
+    if (selfOn(q)) return '';   // 跳過，印出來自己手寫（12/27；指定梯次的手機、學歷、專長）
     if (q.type === 'photo') {
       if (working === q.id) return '照片還在處理，請等一下。';
       if (!files[q.id] && idLaterOn()) return '';   // 先跳過，到店裡電腦再補（12/25）
@@ -1727,11 +1739,11 @@ p.cn{margin:6px 0 2px}
     h += '<h2 class="qt" id="qt" tabindex="-1">' + (isArr(tt) ? tt.map(function (s) { return '<span class="nw">' + esc(s) + '</span>'; }).join('') : esc(tt)) + '</h2>';
     if (q.how) h += '<p class="how">' + esc(q.how) + '</p>';   // 標題下面的藍字（介紹人那一題，KNOWN 192）
     h += kitAskHTML(q);   // 先選梯次（12/10）：換課之後補問的題目上面寫一行
-    if (q.hint && gHint(q) !== '' && !(q.id === 'idAddr' && noAddrOn()) && !blankOn(q)) h += '<p class="hint">' + escBr(gHint(q) !== null ? gHint(q) : q.lateHint && lateMode() ? q.lateHint : q.hint) + '</p>';   // 截止後可補報（保健課那幾條路照原本的）
+    if (q.hint && gHint(q) !== '' && !(q.id === 'idAddr' && noAddrOn()) && !blankOn(q) && !selfOn(q)) h += '<p class="hint">' + escBr(gHint(q) !== null ? gHint(q) : q.lateHint && lateMode() ? q.lateHint : q.hint) + '</p>';   // 截止後可補報（保健課那幾條路照原本的）
     if (G_TOKEN && q.id === 'live' && G_MORE !== true) h += '<p class="hint">不一樣的話，地址等一下到電腦前再寫</p>';   // 手機一起報名：地址不在手機上打（10/22 驗收）
     if (q.plan && !G_TOKEN) h += '<p class="hint">這題會寫進計畫書，請帶她想清楚</p>';   // 給現場人員看，不輸出（學員自己的手機上不放）
     if (q.type === 'single') h += '<p class="how">點一個答案</p>';
-    if (q.type === 'multi') h += '<p class="how">' + (q.id === 'skill' && requireApplication() ? '至少選一個，可以複選' : q.max ? '最多選 ' + q.max + ' 個' : '可以選好幾個') + '</p>';
+    if (q.type === 'multi') h += '<p class="how">' + (q.id === 'skill' && requireApplication() && !selfOk(q) ? '至少選一個，可以複選' : q.max ? '最多選 ' + q.max + ' 個' : '可以選好幾個') + '</p>';
     if (q.type === 'photo' && !files[q.id]) h += '<p class="how">放在深色的桌面上<br>手機拿平，從正上方拍<br>靠近一點，四個角都要拍到<br>字要清楚，不要反光</p>';
     if (q.type === 'docs' && !state.noLabor && !preUse()) h += '<p class="how">可以選好幾個，最多 ' + MAX_DOCS + ' 個</p>';
     if (q.type === 'batch') h += '<p class="how">點一個梯次</p>';
@@ -1750,6 +1762,7 @@ p.cn{margin:6px 0 2px}
       if (q.id === 'idAddr' && noAddrOn()) h += '<div class="box ok" role="status"><p>地址欄位留空，<span class="nw">印出來她自己寫</span></p>' +
         '<p class="sub2">戶籍地址、通訊地址都不用打；申請表、切結書、信封的地址印空白</p></div>';   // 保健課（11/26）
       else if (blankOn(q)) h += '<div class="box ok" role="status"><p>' + esc(q.short) + '留空，<span class="nw">印出來自己手寫</span></p></div>';   // 12/25
+      else if (selfOn(q)) h += selfBoxHTML(q);   // 12/27
       else if (addrPick(q.id)) h += addrHTML(q.id);   // 手機上的地址（G_MORE，12/25）：縣市、區用選的
       else h += (gMore() && q.id === 'place' ? gPlaceHTML() : '') + fieldHTML(q.id, q, 'qt');
     } else if (q.type === 'range') {   // 兩格：從、到（例子放在格子裡）
@@ -1757,6 +1770,7 @@ p.cn{margin:6px 0 2px}
         '<label class="flabel" for="f_' + q.id + '_to">到</label>' + fieldHTML(q.id + '_to', { ph: '例 105/08/31' }, '');
     } else {
       var role = q.type === 'single' ? 'radio' : 'checkbox';
+      if (selfOn(q)) h += selfBoxHTML(q);   // 12/27：選項照樣列，點一個＝改成現在填
       h += '<div class="opts ' + q.type + '" role="' + (q.type === 'single' ? 'radiogroup' : 'group') + '" aria-labelledby="qt">';
       q.opts.forEach(function (o, i) {
         h += '<button type="button" class="opt" data-act="opt" data-i="' + i + '" role="' + role + '" aria-label="' + esc(showT(o)) + '" aria-checked="' + (isSel(q, o) ? 'true' : 'false') + '">' +
@@ -1772,6 +1786,9 @@ p.cn{margin:6px 0 2px}
     // 字號、生日可以留空（ID_BLANK，12/25）：跳過＝那一格印空白，她印出來自己手寫
     if (ID_BLANK === true && (q.id === 'idNum' || q.id === 'idBirth')) h += blankOn(q) ? '<button type="button" class="linkbtn" data-act="useBlank">改成打' + esc(q.short) + '</button>'
       : '<button type="button" class="btn btn2 sm" data-act="idBlank">跳過，<span class="nw">印出來自己手寫</span></button>';
+    // 指定梯次的手機、學歷、專長（12/27）：跳過＝那一格印空白，她印出來自己手寫
+    if (selfOk(q)) h += selfOn(q) ? (q.type === 'text' ? '<button type="button" class="linkbtn" data-act="selfFill">改成現在填</button>' : '')
+      : '<button type="button" class="btn btn2 sm" data-act="selfSkip">跳過，<span class="nw">印出來自己手寫</span></button>';
     if (q.when === idTypeOn && noIdOn()) h += '<p class="hint">身分證欄位留空，<span class="nw">之後影印貼在申請表上</span></p>' +
       '<button type="button" class="linkbtn" data-act="useId">改成拍身分證</button>';
     return h + footHTML(false);
@@ -2975,7 +2992,7 @@ p.cn{margin:6px 0 2px}
     if (sheetBlank('出生日期')) rows[2][1] = '留空，她自己寫';
     if (sheetNoAddr()) rows.splice(3, 1, ['戶籍地址', '留空，她自己寫'], ['通訊地址', '留空，她自己寫']);   // 地址欄位留空（保健課，11/26）
     else if (clean(f['通訊地址']) && nows(f['通訊地址']) !== nows(f['戶籍地址'])) rows.push(['通訊地址', f['通訊地址']]);
-    rows.push(['手機', textOf(qById('phone'))], ['Email', textOf(qById('email'))]);
+    rows.push(['手機', selfOn(qById('phone')) ? '留空，她自己寫' : textOf(qById('phone'))], ['Email', textOf(qById('email'))]);   // 12/27
     return '<p class="vt">請把畫面轉給她看：基本資料（申請表、切結書都印這些）都對嗎？</p><dl class="sv">' +
       rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(clean(r[1]) || '（空白）') + '</dd>'; }).join('') + '</dl>';
   }
@@ -3846,7 +3863,7 @@ p.cn{margin:6px 0 2px}
     if (!b) return;
     if (q.type === 'single') {
       var o = optByT(q, state.a[q.id]);
-      b.hidden = !(o && (fOf(o) || initial));   // 單選第一次點會自動跳題，不用按鈕
+      b.hidden = !(selfOn(q) || o && (fOf(o) || initial));   // 單選第一次點會自動跳題，不用按鈕；跳過的回來看（12/27）要有按鈕往下
     }
     if (q.type === 'batch') b.hidden = !state.batch;   // 點梯次會自動往下；沒得選就不能往下
     if (q.type === 'docs') b.className = 'btn' + (state.docs.length || state.noLabor || preUse() ? '' : ' btn2');   // 還沒選檔、也沒按「沒有任何紀錄」：選檔才是主要按鈕
@@ -3997,6 +4014,8 @@ p.cn{margin:6px 0 2px}
     if (!q || !q.opts[i]) return;
     var o = q.opts[i];
     hideMsg();
+    var wasSelf = selfOn(q);   // 跳過的那一題又點了選項（12/27）：不算跳過了，畫面換回「跳過」那顆
+    if (wasSelf) { delete state.skip[q.id]; var sb = document.getElementById('selfbox'); if (sb && sb.parentNode) sb.parentNode.removeChild(sb); }
     if (q.type === 'single') {
       state.a[q.id] = o.t;
       save();
@@ -4025,6 +4044,7 @@ p.cn{margin:6px 0 2px}
     }
     state.a[q.id] = sel;
     save();
+    if (wasSelf) { render(); return; }   // 12/27：重畫，「跳過」那顆才會回來
     paintOpts(q);
     var shown = updateFollow(q) && activeFollow(q);
     updateNext(q, false);
@@ -4240,6 +4260,25 @@ p.cn{margin:6px 0 2px}
     save();
     render();
   }
+  // 指定梯次的手機、學歷、專長（12/27）：「跳過」＝答案清掉、記這一題跳過，往下一題；「改成現在填」拿掉記號、留在這一題
+  function onSelfSkip() {
+    var q = curQ();
+    if (!selfOk(q)) return;
+    delete state.a[q.id + '_t'];
+    if (q.type === 'text') state.a[q.id] = ''; else delete state.a[q.id];
+    if (!state.skip || typeof state.skip !== 'object') state.skip = {};
+    state.skip[q.id] = true;
+    hideMsg();
+    advance();
+  }
+  function onSelfFill() {
+    var q = curQ();
+    if (!q || !selfOn(q)) return;
+    delete state.skip[q.id];
+    if (q.type === 'text') delete state.a[q.id];
+    save();
+    render();
+  }
   // 地址欄位留空（保健課，11/26）：身分證欄位留空的人在打戶籍地址那題按；打過的字清掉，「現在住的地址」那題不問。「改成打地址」回這一題
   function onNoAddr() {
     var q = curQ();
@@ -4312,6 +4351,8 @@ p.cn{margin:6px 0 2px}
     ['梯次', '開課日', '星期', '上課時間', '上課地點', '辦訓單位', '課程名稱', '剩餘', '寄件截止'].forEach(function (k) { if (b[k] != null) s[k] = b[k]; });
     if (b['合作單位開的'] === true) { s['合作單位開的'] = true; if (str(b['合作單位名稱'])) s['合作單位名稱'] = str(b['合作單位名稱']); }   // 確認頁也寫「開班：○○」（12/26）；自己的班存的跟以前一樣
     if (COHORT_FIRST === true && typeof b['寫法'] === 'string') s['寫法'] = b['寫法'];   // 先選梯次（12/10）：題目照這一梯的寫法；沒開的那一家存的跟以前一樣
+    var sf = arr(b['自己填']).filter(function (x) { return typeof x === 'string' && x; });   // 可以跳過、印出來自己手寫的題目（12/27）；沒有的梯次存的跟以前一樣
+    if (sf.length) s['自己填'] = sf;
     return s;
   }
   function refreshBatch() { var q = curQ(); if (q && q.type === 'batch') render(); }
@@ -5704,7 +5745,7 @@ p.cn{margin:6px 0 2px}
     return null;
   }
   var GUARDED = { start: 1, resume: 1, opt: 1, next: 1, back: 1, send: 1, edit: 1, batch: 1, gen: 1, codeOk: 1, endAsk: 1, nextAsk: 1, reeditAsk: 1,
-    idBlank: 1, useBlank: 1, gPlace: 1,   // 12/26 審查：字號、生日兩題的「跳過」位置幾乎一樣，連點兩下不能把下一題也跳掉
+    idBlank: 1, useBlank: 1, gPlace: 1, selfSkip: 1, selfFill: 1,   // 12/26 審查：字號、生日兩題的「跳過」位置幾乎一樣，連點兩下不能把下一題也跳掉
     station: 1, stPrint: 1, retry: 1, noLabor: 1, noId: 1, useId: 1, idLater: 1, noAddr: 1, useAddr: 1, redo: 1, dl: 1 };
 
   app.addEventListener('click', function (e) {
@@ -5728,6 +5769,8 @@ p.cn{margin:6px 0 2px}
       case 'idLater': onIdLater(); break;
       case 'idBlank': onIdBlank(); break;
       case 'useBlank': onUseBlank(); break;
+      case 'selfSkip': onSelfSkip(); break;
+      case 'selfFill': onSelfFill(); break;
       case 'gPlace': onGPlace(el); break;
       case 'noAddr': onNoAddr(); break;
       case 'useAddr': onUseAddr(); break;
