@@ -5031,11 +5031,14 @@ p.cn{margin:6px 0 2px}
     if (!API) return '';
     if (gListErr === 'code') return '<p class="hint">這台的通關碼看不到「手機填好的人」（要用店裡電腦的通關碼）。</p>';
     var all = arr(gList && gList['人們']).map(obj), today = all.filter(function (p) { return p['今天']; });
+    var sent = today.filter(function (p) { return p['做好了']; }).length;   // 已經在電腦送出的不列（主辦 12/28：人多時佔畫面），只留一句幾位；號碼照舊不變
+    today = today.filter(function (p) { return !p['做好了']; });
     var old = all.filter(function (p) { return !p['今天']; }), many = {};
     today.forEach(function (p) { many[str(p['梯次'])] = 1; });
     many = Object.keys(many).length > 1;   // 今天不只一梯：每一梯上面寫梯次
     if (!all.length && !gListErr && !gLoadErr) return '';
     var h = '<h2 class="st">今天在手機上填好的人</h2>' + gListErr;
+    if (sent) h += '<p class="hint gsent">已經在電腦送出 ' + sent + ' 位<span class="nw">（不列在名單上）。</span></p>';
     if (today.length) {
       h += '<p class="hint">點她的名字：她手機上填的答案、身分證照片會拿到這台電腦，<span class="nw">接著補 Email、勞保。</span></p><ol class="glist">';
       var b = '';
@@ -5044,7 +5047,7 @@ p.cn{margin:6px 0 2px}
         h += gRowHTML(p);
       });
       h += '</ol>';
-    } else h += '<p class="hint">今天還沒有。</p>';
+    } else if (!sent) h += '<p class="hint">今天還沒有。</p>';
     if (old.length) h += '<details class="more"><summary>之前在手機上填好、還沒做完的（' + old.length + ' 位）</summary><ol class="glist">' +
       old.map(gRowHTML).join('') + '</ol></details>';
     // 載入沒成功、名單剛變的提醒放在名單下面（放上面會把名單往下推，下一下就點到別人）
