@@ -4806,7 +4806,7 @@ p.cn{margin:6px 0 2px}
   var G_RETRY_MS = [2000, 4000, 6000, 10000, 15000, 20000, 30000, 30000];   // 送草稿沒成功、可以重試的：等這麼久自動再送（約 2 分鐘內 8 次）
   var G_EVERY = 20000;     // 店裡電腦：開場頁、QR 畫面的名單每 20 秒更新
   var G_GUARD = 1500;      // 名單剛變（多了一位、有人做好了）這段時間內點名字不算，免得載到別人的
-  var G_GUARDED = { gSend: 1, gLoad: 1, gLoadYes: 1, gPick: 1, gLine: 1, gLineYes: 1, lPage: 1, pPage: 1, pPick: 1, pYes: 1, preOwn: 1, preUse: 1, pDirect: 1, pBack: 1 };   // 換畫面 0.4 秒內點不算（同 GUARDED）
+  var G_GUARDED = { gSend: 1, gNext: 1, gNextYes: 1, gLoad: 1, gLoadYes: 1, gPick: 1, gLine: 1, gLineYes: 1, lPage: 1, pPage: 1, pPick: 1, pYes: 1, preOwn: 1, preUse: 1, pDirect: 1, pBack: 1 };   // 換畫面 0.4 秒內點不算（同 GUARDED）
   var G_BAD = {   // 手機：這張 QR 不能用（標題、說明；一小段一小段不拆開換行）
     expired: [['這個 QR code', '已經過期了'], ['請重新掃一次', '今天的 QR code。']],
     wrong: [['這個 QR code 不對'], ['請重新掃一次', '今天的 QR code。']],
@@ -4930,7 +4930,23 @@ p.cn{margin:6px 0 2px}
     var g = state.g;
     return '<div class="gdone">' + (g.name ? '<p class="gname">' + esc(g.name) + '</p>' : '') +   // 序號上面放她的名字（主辦 10/23）
       '<p class="gno">你的序號<b>' + esc(seq2(g.no)) + '</b></p>' +
-      '<p class="lead">請依序號，<span class="nw">繼續下面的申請流程。</span></p></div>';   // 只給序號＋一句；放畫面正中間（主辦 10/23）
+      '<p class="lead">請依序號，<span class="nw">繼續下面的申請流程。</span></p>' +   // 只給序號＋一句；放畫面正中間（主辦 10/23）
+      '<button type="button" class="linkbtn" data-act="gNext">填下一位</button><div id="ask"></div></div>';   // 同一支手機幫下一位填（主辦 12/28：推翻 10/23 的不做換人填）
+  }
+  // 填下一位：先問一次（免得她自己誤按）；前一位送出時已經存在雲端，這裡只清這支手機上的畫面
+  function gNextAsk() {
+    setHTML('ask', '<div class="box warn"><p>確定要填下一位嗎？</p>' +
+      '<button type="button" class="btn" data-act="gNextYes">確定，填下一位</button>' +
+      '<button type="button" class="btn btn2" data-act="gNo">取消</button></div>');
+  }
+  function gNext() {
+    wipe();
+    state = fresh();
+    state.tok = G_TOKEN;
+    view = 'screen';
+    save();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) { /* 舊瀏覽器 */ }
   }
   // 送給雲端存的答案（店裡電腦載入時原樣放回去）：只有手機上問的題目（含「其他」寫的字）
   function gAnswers() {
@@ -5638,6 +5654,8 @@ p.cn{margin:6px 0 2px}
   function gAct(act, el) {
     if (G_GUARDED[act] && Date.now() - shownAt < GUARD_MS) return;
     if (act === 'gSend') gSend();
+    else if (act === 'gNext') gNextAsk();
+    else if (act === 'gNextYes') gNext();
     else if (act === 'gNo') { var a = document.getElementById('ask'); if (a) a.innerHTML = ''; }
     else if (act === 'gLoad') gLoad(Number(el.getAttribute('data-no')));
     else if (act === 'gLoadYes') gLoad(Number(el.getAttribute('data-no')), true);
