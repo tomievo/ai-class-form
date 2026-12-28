@@ -995,6 +995,11 @@ p.cn{margin:6px 0 2px}
     var v = clean(state.a.idBirth);
     return v && normDate(v) === null ? '「' + v + '」看不出是哪一天。\n請寫成像 055/03/12 這樣（民國年/月/日）。\n確定沒打錯，再按一次「' + nextLabel(qById('idBirth')) + '」。' : '';
   }
+  // 姓名那一格填成身分證字號、居留證號、電話（Tomi 2026-12-28「擋住」）：轉半形後數字 NAME_DIGITS 個以上就不是姓名。
+  // 擋，不是只提醒（跟手機號碼打錯同一種：姓名必填，填成號碼等於沒填；check 回字串，下一題和送出前的總檢查都會擋）。
+  // 雲端 app.py 的 姓名像號碼、姓名數字上限 同一條（一邊改另一邊一起改）。這裡不要放範例字號：發布.py 會把像字號的字當個資擋下
+  var NAME_DIGITS = 8;
+  function nameOdd(v) { return digits(v).length >= NAME_DIGITS; }
   // 讀取時送的資料表有沒有那一行（核對頁、產生看這個：雲端也是看資料表）
   function sheetNoId() { return str(state.sheet || buildText()).split('\n').indexOf(NO_ID_LINE) >= 0; }
 
@@ -1347,6 +1352,7 @@ p.cn{margin:6px 0 2px}
       } else if (q.req && !v) {
         return '這題要填喔。';
       }
+      if (q.id === 'name' && nameOdd(v)) return '這一格請填姓名。\n現在填的像身分證字號或電話，\n請改成身分證上的名字。';
       return '';
     }
     if (q.id === 'skill' && requireApplication()) {
