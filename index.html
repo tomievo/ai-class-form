@@ -382,6 +382,11 @@ p.cn{margin:6px 0 2px}
 .gnum{flex:none;min-width:72px;margin-right:12px;font-size:34px;font-weight:800;text-align:center}
 .gdn{display:flex;align-items:center;min-height:60px;margin:0 0 12px;padding:8px 16px;border:3px dashed #7a7a7a;border-radius:14px;color:#333;font-size:22px;font-weight:700}
 .gdn .gnum{font-size:28px}
+.grow{display:flex;gap:10px;margin:0 0 14px}   /* 名單每一位右邊的「移除」（12/29，G_CLAIM） */
+.grow .opt{flex:1;min-width:0;margin:0}
+.grm{flex:none;width:84px;border:2px solid #7a7a7a;border-radius:14px;background:#fff;color:var(--err);font-size:20px;font-weight:700}
+.grm:active{background:var(--err-bg)}
+.gask p+p{font-weight:400}
 .gqr{display:block;width:100%;max-width:560px;height:auto;margin:12px auto;border:3px solid var(--ink);image-rendering:pixelated}
 .gurl{display:block;width:100%;margin:8px 0;padding:8px 10px;border:2px solid var(--ink2);border-radius:10px;font-size:16px}
 </style>
@@ -4814,7 +4819,7 @@ p.cn{margin:6px 0 2px}
     var now = clean(state.a.place);
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="gPlace"]'), function (b) { b.setAttribute('aria-checked', b.getAttribute('data-v') === now ? 'true' : 'false'); });
   }
-  var G_WAIT = { check: 30000, draft: 180000, list: 45000, load: 90000, qr: 45000, claim: 15000 };   // 最多等多久（送草稿：雲端排隊最多 2 分鐘）
+  var G_WAIT = { check: 30000, draft: 180000, drop: 90000, list: 45000, load: 90000, qr: 45000, claim: 15000 };   // 最多等多久（送草稿：雲端排隊最多 2 分鐘）
   var G_RETRY_MS = [2000, 4000, 6000, 10000, 15000, 20000, 30000, 30000];   // 送草稿沒成功、可以重試的：等這麼久自動再送（約 2 分鐘內 8 次）
   var G_EVERY = 20000;     // 店裡電腦：開場頁、QR 畫面的名單每 20 秒更新
   var G_GUARD = 1500;      // 名單剛變（多了一位、有人做好了）這段時間內點名字不算，免得載到別人的
@@ -5042,7 +5047,7 @@ p.cn{margin:6px 0 2px}
   function gListHTML() {
     if (!API) return '';
     if (gListErr === 'code') return '<p class="hint">這台的通關碼看不到「手機填好的人」（要用店裡電腦的通關碼）。</p>';
-    var all = arr(gList && gList['人們']).map(obj), today = all.filter(function (p) { return p['今天']; });
+    var all = arr(gList && gList['人們']).map(obj).filter(function (p) { return !gGone[Number(p['編號'])]; }), today = all.filter(function (p) { return p['今天']; });
     var sent = today.filter(function (p) { return p['做好了']; }).length;   // 已經在電腦送出的不列（主辦 12/28：人多時佔畫面），只留一句幾位；號碼照舊不變
     today = today.filter(function (p) { return !p['做好了']; });
     var old = all.filter(function (p) { return !p['今天']; }), many = {};
@@ -5060,7 +5065,8 @@ p.cn{margin:6px 0 2px}
       });
       h += '</ol>';
     } else if (!sent) h += '<p class="hint">今天還沒有。</p>';
-    if (old.length) h += '<details class="more"><summary>之前在手機上填好、還沒做完的（' + old.length + ' 位）</summary><ol class="glist">' +
+    var was = G_CLAIM === true && document.querySelector('#glist details');   // 展開著的重畫之後照樣展開（按「移除」要看得到確認）
+    if (old.length) h += '<details class="more"' + (was && was.open ? ' open' : '') + '><summary>之前在手機上填好、還沒做完的（' + old.length + ' 位）</summary><ol class="glist">' +
       old.map(gRowHTML).join('') + '</ol></details>';
     // 載入沒成功、名單剛變的提醒放在名單下面（放上面會把名單往下推，下一下就點到別人）
     return h + (gLoadErr ? '<div id="glerr">' + gLoadErr + '</div>' : '') + '<button type="button" class="alt" data-act="gReload">重新整理名單</button>';
@@ -5072,8 +5078,55 @@ p.cn{margin:6px 0 2px}
     if (G_CLAIM === true && p['處理中'])   // 別台電腦點了她（12/25）：不能點（這台放掉之後被別台接手的也是）
       return '<li class="gdn"><span class="gnum">' + seq2(no) + '</span><span>' + esc(nm) + '　別台電腦正在處理</span></li>';
     if (gLoading === rid) return '<li><div class="box warn" role="status"><p>正在拿第 ' + no + ' 號 ' + esc(nm) + ' 的資料，請稍等…</p></div></li>';
-    return '<li><button type="button" class="opt" data-act="gLoad" data-no="' + rid + '" aria-label="第 ' + no + ' 號 ' + esc(nm) + '">' +
-      '<span class="gnum">' + seq2(no) + '</span><span class="t">' + esc(nm) + '<span class="sub2">' + esc(sub) + '</span></span></button></li>';
+    if (G_CLAIM === true && gDrop === rid) return '<li>' + gDropHTML(rid, no, nm, sub) + '</li>';
+    return '<li' + (G_CLAIM === true ? ' class="grow"' : '') + '><button type="button" class="opt" data-act="gLoad" data-no="' + rid + '" aria-label="第 ' + no + ' 號 ' + esc(nm) + '">' +
+      '<span class="gnum">' + seq2(no) + '</span><span class="t">' + esc(nm) + '<span class="sub2">' + esc(sub) + '</span></span></button>' +
+      (G_CLAIM === true ? '<button type="button" class="grm" data-act="gDrop" data-no="' + rid + '" aria-label="移除 第 ' + no + ' 號 ' + esc(nm) + '">移除</button>' : '') + '</li>';
+  }
+  // ---- 從名單移除（Tomi 12/29「有些人後來不符合資格…移除之前要讓我確認」；跟名單佔位同一個開關 G_CLAIM）----
+  // 按「移除」→ 她那一格換成確認 → 雲端 /api/group/remove（報名改成取消、照片和答案丟雲端硬碟垃圾桶）。再按一次沒關係（同一位不會做兩次）
+  var gDrop = 0, gDropAt = 0, gDropBusy = false, gDropErr = '', gGone = {}, gDropName = '';   // 正在確認哪一筆、這台移除掉的（晚到的舊名單不放回來）
+  function gDropHTML(rid, no, nm, sub) {
+    if (gDropBusy) return '<div class="box warn" role="status"><p>正在移除 ' + seq2(no) + ' ' + esc(nm) + '，請稍等…</p></div>';
+    return '<div class="box warn gask" id="gask" role="group" aria-label="確認移除"><p>要把 ' + seq2(no) + ' ' + esc(nm) + ' 從名單移除嗎？</p><p>' + esc(sub) + '<br>' +
+      '移除後，每台電腦的名單都不會再看到她，她的照片和答案會丟進雲端硬碟的垃圾桶。之後她又要報名，要用手機重新填一次。' +
+      (state.fill && state.fillRid === rid ? '<br>這台電腦剛幫她補的也會清掉。' : '') + '</p>' + (gDropErr ? '<p><b>！ ' + escBr(gDropErr) + '</b></p>' : '') +
+      '<button type="button" class="btn btn-danger" data-act="gDropYes" data-no="' + rid + '">' + (gDropErr ? '再試一次：' : '') + '移除 ' + esc(nm) + '</button>' +
+      '<button type="button" class="btn btn2" data-act="gDropNo">不移除，回名單</button></div>';
+  }
+  function gDropAsk(no) {
+    if (!no || gDropBusy || gLoading) return;
+    var p = obj(arr(gList && gList['人們']).filter(function (x) { return Number(obj(x)['編號']) === no; })[0]);
+    gDrop = no; gDropAt = Date.now(); gDropErr = ''; gLoadErr = ''; gDropName = str(p['姓名']) || '這一位';
+    setHTML('glist', gListHTML());
+    scrollToEl(document.getElementById('gask'));
+  }
+  function gDropDo(no) {
+    if (!no || gDropBusy || gLoading || Date.now() - gDropAt < 600) return;   // 連點兩下不算確認
+    gDropBusy = true; gDropErr = ''; gLoadErr = '';
+    setHTML('glist', gListHTML());
+    api('POST', '/api/group/remove', gClaimBody(no), G_WAIT.drop, function (r) {
+      gDropBusy = false;
+      if (r.ok) {
+        gDrop = 0; gGone[no] = 1; gChanged = Date.now();   // 下面的人往上移：馬上點名字不算
+        if (state.fill && state.fillRid === no) { Object.keys(files).forEach(dropFile); wipe(); state = fresh(); if (view === 'screen' || view === 'welcome') { view = 'screen'; render(); } }
+        gLoadErr = r.data['照片沒丟'] ? '<div class="box warn"><p>' + esc(gDropName) + ' 已經從名單移除了，但是她的照片還沒丟進垃圾桶。</p>' +
+          '<button type="button" class="btn btn2" data-act="gDropYes" data-no="' + no + '">再丟一次照片</button></div>'
+          : '<div class="box ok" role="status"><p>已經把 ' + esc(gDropName) + ' 從名單移除了。</p></div>';
+      } else if (codeRejected(r)) return;
+      else if (r.code === 'claimed') {   // 別台剛好點了她
+        gDrop = 0; gListKey = '';
+        arr(gList && gList['人們']).forEach(function (p) { if (Number(obj(p)['編號']) === no) p['處理中'] = true; });
+        gLoadErr = '<div class="box warn"><p>別台電腦正在處理 ' + esc(gDropName) + '，現在不能移除。</p></div>';
+      } else {
+        var t = gWhy(r, '移除') + (r.code === 'net' || r.code === 'timeout' ? '\n不確定有沒有移除，請再試一次。' : '');
+        if (gGone[no]) gLoadErr = gErrBox(t, 'gDropYes', ' data-no="' + no + '"');
+        else gDropErr = t;
+      }
+      if (view !== 'screen' || state.pos !== 0) return;
+      setHTML('glist', gListHTML());
+      scrollToEl(document.getElementById(gDrop ? 'gask' : 'glerr'));
+    });
   }
   // 名單：開場頁、QR 畫面才問雲端（太久沒更新才問；force＝按了重新整理）。只有內容變了才重畫那一塊
   function gListLoad(force) {
@@ -5111,7 +5164,8 @@ p.cn{margin:6px 0 2px}
   // 點了名單上的她：拿她手機上的答案、兩張身分證照片 → 載進這台電腦 → 從還沒答的題目接著做。
   // 這台電腦上還有人做到一半（從第 1 題按「上一題」退回開場頁也看得到名單）→ 先問，確定了（sure）才清掉
   function gLoad(no, sure) {
-    if (!no || gLoading) return;
+    if (!no || gLoading || gDropBusy) return;
+    gDrop = 0;
     if (state.fill && state.fillRid === no) { gLoadErr = ''; go(nextGap(1)); gReclaim(); return; }   // 點的是正在幫的那一位：接著做
     if (Date.now() - gChanged < G_GUARD) { gLoadErr = '<div class="box warn"><p>名單剛剛更新了，請再看一次名字，再點一次。</p></div>'; setHTML('glist', gListHTML()); return; }
     if (!sure && (Object.keys(state.a).length || Object.keys(files).length || state.docs.length || state.noLabor || state.rid)) {
@@ -5677,7 +5731,10 @@ p.cn{margin:6px 0 2px}
     else if (act === 'gLoadNo') { gLoadErr = ''; setHTML('glist', gListHTML()); }
     else if (act === 'gSwitch') { hideMsg(); gRelease(gHeld()); go(0); }   // 換人：回名單，正在幫的那位先放著（10/23）；佔位先放掉、別台可以接手（12/26）
     else if (act === 'gBackTo') { gLoadErr = ''; go(nextGap(1)); gReclaim(); }   // 繼續幫她：回到還沒補的那一題
-    else if (act === 'gReload') { gLoadErr = ''; gListLoad(true); }
+    else if (act === 'gReload') { gLoadErr = ''; if (!gDropBusy) gDrop = 0; gListLoad(true); }
+    else if (act === 'gDrop') gDropAsk(Number(el.getAttribute('data-no')));
+    else if (act === 'gDropYes') gDropDo(Number(el.getAttribute('data-no')));
+    else if (act === 'gDropNo') { if (!gDropBusy) { gDrop = 0; gDropErr = ''; setHTML('glist', gListHTML()); } }
     else if (act === 'gLine') lLoad(el.getAttribute('data-id'));
     else if (act === 'gLineYes') lLoad(el.getAttribute('data-id'), true);
     else if (act === 'gLineNo') {   // #line= 打開時這台電腦上有人做到一半：回到她原本的畫面（「歡迎回來」）
