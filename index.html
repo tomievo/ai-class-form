@@ -401,7 +401,7 @@ p.cn{margin:6px 0 2px}
   // v4＝現場版（勞保多檔、梯次、核對、列印）。舊版存的答案不接著用（不會帶上一位學員的答案）
   var OLD_KEYS = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'].map(function (v) { return nsKey('gov_subsidy.women_ai_form.' + v); });   // 打開就清掉
   var DB_NAME = nsKey('gov_subsidy.women_ai_form'), DB_STORE = 'files';   // IndexedDB：照片、勞保檔、申請文件
-  // 多人一起報名（10/22）：學員掃店裡電腦上的 QR → 網址 #g=<代碼>（這一梯、今天有效，雲端簽的）＝手機模式：只問 G_QS 那幾題、
+  // 多人一起報名（10/22）：學員掃店裡電腦上的 QR → 網址 #g=<代碼>（這一梯、今天有效，雲端簽的；開了一起報名連結不限當天的那一家，這一梯還能報名就有效）＝手機模式：只問 G_QS 那幾題、
   // 不用通關碼，送出存成草稿、拿號碼。存檔、照片跟這支手機上的一般報名分開放
   var G_TOKEN = (/(?:^#|&)g=([A-Za-z0-9_-]{20,})/.exec(location.hash) || [])[1] || '';
   if (G_TOKEN) { STORE_KEY = nsKey('gov_subsidy.women_ai_form.group.v1'); DB_NAME = nsKey('gov_subsidy.women_ai_form.group'); }
@@ -4704,7 +4704,7 @@ p.cn{margin:6px 0 2px}
   // 學員手機（網址 #g=<代碼>）：只問 G_QS（拍照、答題照原本的畫面），送出 → /api/group/draft 存成草稿（試算表一列、狀態待補勞保）
   //   → 大字「你是第 N 號」。10–15 支一起送：雲端排隊；可以重試的錯誤自動再送（畫面一直是「送出中，請稍等」），錯誤回應有編號就帶著。
   // 店裡電腦：開場頁「今天在手機上填好的人」（/api/group/list）→ 點她 → /api/group/load 拿她的答案、兩張身分證照片 → 只問還沒答的
-  //   （Email…勞保）→ 確認頁 → 照原本的送出、核對、產生。「多人一起報名：產生 QR code」→ 選梯次 → /api/group/qr 的大 QR（今天有效）
+  //   （Email…勞保）→ 確認頁 → 照原本的送出、核對、產生。「多人一起報名：產生 QR code」→ 選梯次 → /api/group/qr 的大 QR（今天有效；開了一起報名連結不限當天的那一家，雲端多回「有效到」＝報名截止日）
   // 學員手機上問的題目（只放用點的；姓名、手機要打字）。要移題目改這一行就好。Email、跟身分證不一樣的地址、最拿手的事、希望上班地點、
   // 其他補充、工作那幾題、勞保、梯次留到電腦前問（載入後只問還沒答的）；這裡寫了、題目已經拿掉的 id 略過
   var G_QS = ['idFront', 'idBack', 'name', 'phone', 'live', 'edu', 'skill', 'pastJobs', 'digital', 'usedAi', 'why', 'aiHelp',
@@ -5573,7 +5573,7 @@ p.cn{margin:6px 0 2px}
     render();
   }
 
-  // ---- 店裡電腦：多人一起報名的 QR（選梯次 → 大大的 QR，今天有效）----
+  // ---- 店裡電腦：多人一起報名的 QR（選梯次 → 大大的 QR，今天有效；開了一起報名連結不限當天的那一家〔12/28〕雲端多回「有效到」，寫到報名截止都有效）----
   function gQrOpen() {
     if (codeMissing()) { askCode('first'); return; }
     view = 'gqr';
@@ -5619,7 +5619,7 @@ p.cn{margin:6px 0 2px}
     if (q) {
       h += '<p class="lead">請大家用手機的相機（或 LINE）<span class="nw">掃這個 QR code：</span></p>' +
         '<img class="gqr" src="data:image/png;base64,' + esc(str(q.png)) + '" alt="報名用的 QR code">' +
-        '<p class="lead"><b>' + esc(str(q['梯次'])) + '</b> 這一梯<span class="nw">｜今天（' + esc(str(q['日期']).slice(4)) + '）整天有效</span></p>' +
+        '<p class="lead"><b>' + esc(str(q['梯次'])) + '</b> 這一梯<span class="nw">｜' + (str(q['有效到']) ? '到報名截止（' + esc(str(q['有效到']).slice(4)) + '）都有效' : '今天（' + esc(str(q['日期']).slice(4)) + '）整天有效') + '</span></p>' +
         '<div id="gcount">' + gCountHTML() + '</div>' +
         '<details class="more"><summary>掃不到的話：用 LINE 傳連結</summary><p class="hint">複製下面的連結，貼到 LINE 群組，請她們點開。</p>' +
         '<input class="gurl" id="gurl" readonly value="' + esc(str(q['網址'])) + '" aria-label="報名連結">' +
